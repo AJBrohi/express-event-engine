@@ -4,12 +4,13 @@ EventHive is a TypeScript and Express backend for a community event and ticket b
 
 ## Project status
 
-The project currently has the Express server foundation, environment-based port configuration, and a `GET /` route for local verification. Authentication, event management, and booking endpoints are not implemented yet.
+The project currently has the Express server foundation, PostgreSQL connection pool and schema initialization, environment-based configuration, and a `GET /` route for local verification. Authentication, event management, and booking endpoints are not implemented yet.
 
 ## Requirements
 
 - Node.js 22.x or 24.x
 - npm
+- PostgreSQL
 
 ## Run locally
 
@@ -19,19 +20,22 @@ The project currently has the Express server foundation, environment-based port 
    npm install
    ```
 
-2. Create a `.env` file in the project root and set the server port:
+2. Create a `.env` file in the project root and configure the server port and PostgreSQL connection:
 
    ```env
    PORT=5000
+   DATABASE_URL=postgresql://USER:PASSWORD@HOST:PORT/DATABASE
    ```
 
-   Keep `.env` local; it is excluded by `.gitignore`.
+   Replace the database URL with your PostgreSQL connection string. Keep `.env` local; it is excluded by `.gitignore`.
 
 3. Start the development server:
 
    ```bash
    npm run dev
    ```
+
+   The server initializes the database schema before listening for requests.
 
 4. Open `http://localhost:5000/` to verify the server responds.
 
@@ -42,7 +46,11 @@ src/
 ├── app.ts              # Express application and verification route
 ├── config/
 │   └── index.ts        # Environment configuration
-└── server.ts           # Starts the HTTP server
+├── db/
+│   └── index.ts        # PostgreSQL pool and schema initialization
+├── middleware/
+│   └── globalErrorHandler.ts
+└── server.ts           # Initializes the database and starts the server
 ```
 
 ## Planned assignment features
