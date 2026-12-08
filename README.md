@@ -4,7 +4,7 @@ EventHive is a TypeScript and Express backend for a community event and ticket b
 
 ## Project status
 
-The project currently has the Express server foundation, PostgreSQL connection pool and schema initialization, environment-based configuration, and a `GET /` route for local verification. Authentication, event management, and booking endpoints are not implemented yet.
+The project currently has the Express server foundation, PostgreSQL connection pool and schema initialization, environment-based configuration, shared application errors, request validation middleware, centralized error handling, and a `GET /` route for local verification. Authentication, event management, and booking endpoints are not implemented yet.
 
 ## Requirements
 
@@ -48,8 +48,11 @@ src/
 │   └── index.ts        # Environment configuration
 ├── db/
 │   └── index.ts        # PostgreSQL pool and schema initialization
+├── errors/
+│   └── AppError.ts     # Status-coded application error
 ├── middleware/
-│   └── globalErrorHandler.ts
+│   ├── errorHandler.ts # Centralized Express error handling
+│   └── validate.ts     # Zod body, query, and path validation
 └── server.ts           # Initializes the database and starts the server
 ```
 

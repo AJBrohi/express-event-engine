@@ -2,11 +2,14 @@ import type { NextFunction, Request, Response } from "express";
 import { AppError } from "../errors/AppError";
 
 export const appError = (
-  err: any,
+  err: unknown,
   req: Request,
   res: Response,
   next: NextFunction,
-) => {
+): void => {
+  void req;
+  void next;
+
   if (err instanceof AppError) {
     const body: {
       success: false;
@@ -25,13 +28,18 @@ export const appError = (
     return;
   }
 
-  // Malformed JSON sent to express.json()
-  if (
-    err instanceof SyntaxError &&
-    "body" in err &&
-    "status" in err &&
-    err.status === 400
-  ) {
+  if (err instanceof SyntaxError) {
+    const errorWithStatus = err as SyntaxError & { status?: number };
+
+    if (errorWithStatus.status !== 400) {
+      console.error(err);
+      res.status(500).json({
+        success: false,
+        message: "Internal Server Error",
+      });
+      return;
+    }
+
     res.status(400).json({
       success: false,
       message: "Invalid JSON",
