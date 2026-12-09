@@ -4,6 +4,7 @@ import express, {
   type Response,
 } from "express";
 import { appError } from "./middleware/errorHandler";
+import { authRoute } from "./module/auth/auth.route";
 
 const app: Application = express();
 
@@ -16,6 +17,8 @@ app.get("/", (req: Request, res: Response) => {
     author: "AJ",
   });
 });
+
+app.use("/api/v1/auth", authRoute);
 
 // Unknown route handler
 app.use((req: Request, res: Response) => {

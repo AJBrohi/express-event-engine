@@ -1,33 +1,42 @@
 import type { NextFunction, Request, Response } from "express";
 import type { ZodType } from "zod";
-import { AppError } from "../errors/AppError";
+import { AppError } from "../utils/AppError";
 
-type ValidationSource = "body" | "query" | "params";
+export const validate = (schema: ZodType) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await schema.safeParseAsync({
+        body: req.body,
+        query: req.query,
+        params: req.params,
+      });
 
-export const validate =
-  (schema: ZodType, source: ValidationSource = "body") =>
-  (req: Request, res: Response, next: NextFunction): void => {
-    void res;
+      if (!result.success) {
+        const errors = result.error.issues.map((issue) => ({
+          field: issue.path
+            .filter(
+              (part) =>
+                part !== "body" && part !== "query" && part !== "params",
+            )
+            .join("."),
+          message: issue.message,
+        }));
 
-    const result = schema.safeParse(req[source]);
+        next(new AppError(400, "Validation Error", errors));
+        return;
+      }
 
-    if (!result.success) {
-      const errors = result.error.issues.map((issue) => ({
-        field: issue.path.length > 0 ? issue.path.join(".") : source,
-        message: issue.message,
-      }));
+      if (
+        typeof result.data === "object" &&
+        result.data !== null &&
+        "body" in result.data
+      ) {
+        req.body = result.data.body;
+      }
 
-      next(new AppError(400, "Validation Error", errors));
-      return;
+      next();
+    } catch (error) {
+      next(error);
     }
-
-    if (source === "body") {
-      req.body = result.data;
-    } else if (source === "params") {
-      req.params = result.data as Request["params"];
-    } else {
-      Object.assign(req.query, result.data);
-    }
-
-    next();
   };
+};

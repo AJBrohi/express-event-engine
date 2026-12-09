@@ -1,15 +1,12 @@
 import type { NextFunction, Request, Response } from "express";
-import { AppError } from "../errors/AppError";
+import { AppError } from "../utils/AppError";
 
 export const appError = (
-  err: unknown,
+  err: any,
   req: Request,
   res: Response,
   next: NextFunction,
-): void => {
-  void req;
-  void next;
-
+) => {
   if (err instanceof AppError) {
     const body: {
       success: false;

@@ -4,7 +4,7 @@ EventHive is a TypeScript and Express backend for a community event and ticket b
 
 ## Project status
 
-The project currently has the Express server foundation, PostgreSQL connection pool and schema initialization, environment-based configuration, shared application errors, request validation middleware, centralized error handling, and a `GET /` route for local verification. Authentication, event management, and booking endpoints are not implemented yet.
+The project has the Express and PostgreSQL foundation, shared validation and error handling, and user registration. Login, event management, and ticket booking are not implemented yet.
 
 ## Requirements
 
@@ -39,20 +39,40 @@ The project currently has the Express server foundation, PostgreSQL connection p
 
 4. Open `http://localhost:5000/` to verify the server responds.
 
+## Tests
+
+Run the signup API tests with:
+
+```bash
+npm test
+```
+
+These tests exercise the HTTP route and stub the repository, so they do not need a database.
+
+## Implemented API
+
+### User registration
+
+- `POST /api/v1/auth/signup` (public)
+- Required body fields: `name`, `email`, and `password`
+- Optional `role`: `attendee` or `organizer`; defaults to `attendee`
+- Success: `201` with the created user's public fields (never the password)
+- Errors: `400` for invalid input and `409` when the email is already registered
+
 ## Current structure
 
 ```text
 src/
-├── app.ts              # Express application and verification route
+├── app.ts              # Express application, routes, and error handling
 ├── config/
 │   └── index.ts        # Environment configuration
 ├── db/
 │   └── index.ts        # PostgreSQL pool and schema initialization
-├── errors/
-│   └── AppError.ts     # Status-coded application error
 ├── middleware/
-│   ├── errorHandler.ts # Centralized Express error handling
-│   └── validate.ts     # Zod body, query, and path validation
+│   ├── errorHandler.ts # Centralized error responses
+│   └── validate.ts     # Zod request validation
+├── module/
+│   └── auth/           # Signup route, controller, service, repository, and schema
 └── server.ts           # Initializes the database and starts the server
 ```
 
