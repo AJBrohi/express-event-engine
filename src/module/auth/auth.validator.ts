@@ -13,4 +13,15 @@ const signUpValidation = z.object({
   }),
 });
 
-export const authValidator = { signUpValidation };
+const loginValidation = z.object({
+  body: z.object({
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email("Please provide a valid email address"),
+    password: z.string().nonempty(),
+  }),
+});
+
+export const authValidator = { signUpValidation, loginValidation };

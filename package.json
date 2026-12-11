@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch ./src/server.ts",
-    "test": "tsx --test test/auth.signup.test.ts"
+    "test": "tsx --test test/auth.signup.test.ts test/auth.login.test.ts test/auth.middleware.test.ts"
   },
   "repository": {
     "type": "git",
@@ -20,9 +20,11 @@
   },
   "homepage": "https://github.com/AJBrohi/express-event-engine#readme",
   "dependencies": {
+    "@types/jsonwebtoken": "^9.0.10",
     "bcrypt-ts": "^9.0.3",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
