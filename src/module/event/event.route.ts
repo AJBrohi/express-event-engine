@@ -1,0 +1,22 @@
+import { Router } from "express";
+import auth from "../../middleware/auth";
+import { validate } from "../../middleware/validate";
+import { USER_ROLE } from "../../types";
+import { eventController } from "./event.controller";
+import { eventValidator } from "./event.validator";
+
+const router = Router();
+
+router.post(
+  "/",
+  validate(eventValidator.eventValidation),
+  auth(USER_ROLE.organizer),
+  eventController.createEvent,
+);
+
+router.get(
+  "/",
+  eventController.getEvent,
+);
+
+export const eventRoute = router;

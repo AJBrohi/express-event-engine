@@ -4,7 +4,7 @@ EventHive is a TypeScript and Express backend for a community event and ticket b
 
 ## Project status
 
-The project has the Express and PostgreSQL foundation, shared validation and error handling, user registration, login, and JWT authentication middleware. Event management and ticket booking are not implemented yet.
+The project has the Express and PostgreSQL foundation, shared validation and error handling, user registration, login, JWT authentication, organizer-only event creation, and public event listing. Event-list search is deferred to the final assignment step; ticket booking is not implemented yet.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ The project has the Express and PostgreSQL foundation, shared validation and err
 
 ## Tests
 
-Run the signup, login, and authentication middleware tests with:
+Run the signup, login, authentication middleware, and event endpoint tests with:
 
 ```bash
 npm test
@@ -69,7 +69,13 @@ These tests exercise the HTTP routes and middleware with repository stubs, so th
 - The token includes the user's `id` and `role` and expires according to `JWT_EXPIRES_IN`
 - Errors: `400` for invalid input and `401` with the same message for an unknown email or incorrect password
 
-The authentication middleware verifies signed, unexpired tokens, accepts either `Authorization: Bearer <token>` or `Authorization: <token>`, and attaches the current user's `id` and `role` to `req.user`. Protected event and booking routes will be added in later steps.
+The authentication middleware verifies signed, unexpired tokens, accepts either `Authorization: Bearer <token>` or `Authorization: <token>`, and attaches the current user's `id` and `role` to `req.user`. Event creation uses it to restrict access to organizers; protected booking routes will be added in later steps.
+
+### Events
+
+- `POST /api/v1/events` (organizer only): creates an event using the authenticated organizer ID and initializes `available_seats` to `total_seats`.
+- `GET /api/v1/events` (public): returns events ordered newest first. Search filtering is deferred and is not currently supported.
+- Event creation requires `title`, `description`, `category`, ISO `date`, `location`, positive integer `total_seats`, and non-negative numeric `price`.
 
 ## Current structure
 
@@ -86,10 +92,11 @@ src/
 │   ├── errorHandler.ts # Centralized error responses
 │   └── validate.ts     # Zod request validation
 ├── module/
-│   └── auth/           # Signup and login routes, controllers, services, repository, and schemas
+│   ├── auth/           # Signup and login routes, controllers, services, repository, and schemas
+│   └── event/          # Event create/list routes, controllers, services, repository, and validation
 └── server.ts           # Initializes the database and starts the server
 ```
 
 ## Planned assignment features
 
-The completed API is intended to provide user registration and login, public event browsing and organizer event management, and authenticated ticket booking and cancellation. The final API documentation will be added here as those features are implemented.
+The remaining assignment work includes event search, event detail/update/delete, authenticated ticket booking and cancellation, and final API documentation.
