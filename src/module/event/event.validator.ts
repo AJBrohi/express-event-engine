@@ -12,4 +12,10 @@ const eventValidation = z.object({
   }),
 });
 
-export const eventValidator = { eventValidation };
+const eventIDValidation = z.object({
+  params: z.object({
+    id: z.coerce.number().nonnegative(),
+  }),
+});
+
+export const eventValidator = { eventValidation, eventIDValidation };

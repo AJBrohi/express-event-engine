@@ -4,8 +4,16 @@ const createEventIntoDB = (payload: any, id: number) => {
   return eventRepository.createEventQueries(payload, id);
 };
 
-const getEventFromDB = () => {
-  return eventRepository.getEventQueries();
+const getEventFromDB = async () => {
+  return await eventRepository.getEventQueries();
 };
 
-export const eventService = { createEventIntoDB, getEventFromDB };
+const getEventByIDFromDB = async (id: number) => {
+  return await eventRepository.getEventByIDQueries(id);
+};
+
+export const eventService = {
+  createEventIntoDB,
+  getEventFromDB,
+  getEventByIDFromDB,
+};

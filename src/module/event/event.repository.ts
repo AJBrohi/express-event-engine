@@ -14,12 +14,27 @@ const createEventQueries = async (payload: any, id: number) => {
   return result;
 };
 
-const getEventQueries = () => {
-  const result = pool.query(`
+const getEventQueries = async () => {
+  const result = await pool.query(`
       SELECT * FROM events ORDER BY created_at DESC
     `);
 
   return result;
 };
 
-export const eventRepository = { createEventQueries, getEventQueries };
+const getEventByIDQueries = async (id: any) => {
+  const result = await pool.query(
+    `
+      SELECT events.*, users.id, users.name, users.email FROM events INNER JOIN users ON events.organizer_id = users.id WHERE event.id=$1
+    `,
+    [id],
+  );
+
+  return result;
+};
+
+export const eventRepository = {
+  createEventQueries,
+  getEventQueries,
+  getEventByIDQueries,
+};

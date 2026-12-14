@@ -34,4 +34,28 @@ const getEvent = async (req: Request, res: Response, next: NextFunction) => {
   }
 };
 
-export const eventController = { createEvent, getEvent };
+const getEventByID = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    if (!req.params.id) {
+      throw new AppError(400, "invalid id");
+    }
+
+    const result = await eventService.getEventByIDFromDB(Number(req.params.id));
+
+    if(result.rowCount === 0){throw new AppError(404, "Event not found");}
+
+    res.status(200).json({
+      success: true,
+      message: "Events retrieved successfully",
+      data: result.rows,
+    });
+  } catch (error) {
+    next(error)
+  }
+};
+
+export const eventController = { createEvent, getEvent, getEventByID };
