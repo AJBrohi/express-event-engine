@@ -4,3 +4,5 @@ export interface IUser {
   password: string;
   role?: "attendee" | "organizer";
 }
+
+export type PartialUser = Partial<IUser>;

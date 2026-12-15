@@ -26,7 +26,7 @@ const getEvent = async (req: Request, res: Response, next: NextFunction) => {
 
     res.status(200).json({
       success: true,
-      message: "Events retrieved successfully",
+      message: "Event retrieved successfully",
       data: result.rows,
     });
   } catch (error) {

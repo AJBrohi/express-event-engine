@@ -1,6 +1,7 @@
 import { pool } from "../../db";
+import type { IEvent } from "./event.interface";
 
-const createEventQueries = async (payload: any, id: number) => {
+const createEventQueries = async (payload: IEvent, id: number) => {
   const { title, description, category, date, location, total_seats, price } =
     payload;
 
@@ -25,10 +26,17 @@ const getEventQueries = async () => {
 const getEventByIDQueries = async (id: any) => {
   const result = await pool.query(
     `
-      SELECT events.*, users.id, users.name, users.email FROM events INNER JOIN users ON events.organizer_id = users.id WHERE event.id=$1
+      SELECT events.*, users.id, users.name, users.email FROM events INNER JOIN users ON events.organizer_id = users.id WHERE events.id=$1
     `,
     [id],
   );
+
+  const data = {
+    ...result,
+    organizer:{
+      id: result
+    }
+  }
 
   return result;
 };
