@@ -27,6 +27,14 @@ const createdEvent = {
   created_at: "2026-11-15T10:30:00.000Z",
   updated_at: "2026-11-15T10:30:00.000Z",
 };
+const eventWithOrganizer = {
+  ...createdEvent,
+  organizer: {
+    id: 2,
+    name: "Sarah Connor",
+    email: "sarah@eventhive.com",
+  },
+};
 
 const queryResult = (command: string, rows: object[]) => ({
   command,
@@ -48,6 +56,7 @@ let originalJwtSecret: string;
 let originalFindUserByID: typeof authRepository.findUserByID;
 let originalCreateEventQueries: typeof eventRepository.createEventQueries;
 let originalGetEventQueries: typeof eventRepository.getEventQueries;
+let originalGetEventByIDQueries: typeof eventRepository.getEventByIDQueries;
 let createdWith: { payload: Record<string, unknown>; id: number } | undefined;
 let listedEvents: object[] = [createdEvent];
 
@@ -57,6 +66,7 @@ before(async () => {
   originalFindUserByID = authRepository.findUserByID;
   originalCreateEventQueries = eventRepository.createEventQueries;
   originalGetEventQueries = eventRepository.getEventQueries;
+  originalGetEventByIDQueries = eventRepository.getEventByIDQueries;
 
   authRepository.findUserByID = async (id) =>
     queryResult("SELECT", [
@@ -79,6 +89,8 @@ before(async () => {
   };
   eventRepository.getEventQueries = async () =>
     queryResult("SELECT", listedEvents);
+  eventRepository.getEventByIDQueries = async (id) =>
+    queryResult("SELECT", id === createdEvent.id ? [eventWithOrganizer] : []);
 
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -91,6 +103,7 @@ after(async () => {
   authRepository.findUserByID = originalFindUserByID;
   eventRepository.createEventQueries = originalCreateEventQueries;
   eventRepository.getEventQueries = originalGetEventQueries;
+  eventRepository.getEventByIDQueries = originalGetEventByIDQueries;
   config.jwt_secret = originalJwtSecret;
   await new Promise<void>((resolve, reject) => {
     server.close((error) => (error ? reject(error) : resolve()));
@@ -168,6 +181,32 @@ test("event endpoints", async (t) => {
       success: true,
       message: "Events retrieved successfully",
       data: [],
+    });
+  });
+
+  await t.test("returns an individual event with nested organizer details", async () => {
+    const response = await fetch(`${baseUrl}/api/v1/events/${createdEvent.id}`);
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      success: true,
+      message: "Event retrieved successfully",
+      data: eventWithOrganizer,
+    });
+  });
+
+  await t.test("rejects an invalid event ID", async () => {
+    const response = await fetch(`${baseUrl}/api/v1/events/not-an-id`);
+    assert.equal(response.status, 400);
+  });
+
+  await t.test("returns 404 for an unknown event ID", async () => {
+    const response = await fetch(`${baseUrl}/api/v1/events/999`);
+
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      message: "Event not found",
     });
   });
 });

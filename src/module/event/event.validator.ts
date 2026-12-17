@@ -14,7 +14,7 @@ const eventValidation = z.object({
 
 const eventIDValidation = z.object({
   params: z.object({
-    id: z.coerce.number().positive(),
+    id: z.coerce.number().int().positive(),
   }),
 });
 

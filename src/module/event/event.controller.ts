@@ -46,12 +46,12 @@ const getEventByID = async (
 
     const result = await eventService.getEventByIDFromDB(Number(req.params.id));
 
-    if(result.rowCount === 0){throw new AppError(404, "Event not found");}
+    if(result.rows.length === 0){throw new AppError(404, "Event not found");}
 
     res.status(200).json({
       success: true,
-      message: "Events retrieved successfully",
-      data: result.rows,
+      message: "Event retrieved successfully",
+      data: result.rows[0],
     });
   } catch (error) {
     next(error)

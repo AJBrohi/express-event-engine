@@ -23,20 +23,24 @@ const getEventQueries = async () => {
   return result;
 };
 
-const getEventByIDQueries = async (id: any) => {
+const getEventByIDQueries = async (id: number) => {
   const result = await pool.query(
     `
-      SELECT events.*, users.id, users.name, users.email FROM events INNER JOIN users ON events.organizer_id = users.id WHERE events.id=$1
+      SELECT
+      events.id, events.title, events.description, events.category, events.date, events.location, events.total_seats, events.available_seats, events.price, events.organizer_id,
+      jsonb_build_object(
+        'id', users.id,
+        'name', users.name,
+        'email', users.email
+      ) AS organizer,
+      events.created_at,
+      events.updated_at
+    FROM events
+    JOIN users ON events.organizer_id = users.id
+    WHERE events.id = $1
     `,
     [id],
   );
-
-  const data = {
-    ...result,
-    organizer:{
-      id: result
-    }
-  }
 
   return result;
 };

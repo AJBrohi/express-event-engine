@@ -4,7 +4,7 @@ EventHive is a TypeScript and Express backend for a community event and ticket b
 
 ## Project status
 
-The project has the Express and PostgreSQL foundation, shared validation and error handling, user registration, login, JWT authentication, organizer-only event creation, and public event listing. Event-list search is deferred to the final assignment step; ticket booking is not implemented yet.
+The project has the Express and PostgreSQL foundation, shared validation and error handling, user registration, login, JWT authentication, organizer-only event creation, public event listing, and public individual-event lookup. Event-list search is deferred to the final assignment step; event update/delete and ticket booking are not implemented yet.
 
 ## Requirements
 
@@ -75,6 +75,7 @@ The authentication middleware verifies signed, unexpired tokens, accepts either 
 
 - `POST /api/v1/events` (organizer only): creates an event using the authenticated organizer ID and initializes `available_seats` to `total_seats`.
 - `GET /api/v1/events` (public): returns events ordered newest first. Search filtering is deferred and is not currently supported.
+- `GET /api/v1/events/:id` (public): returns one event with nested organizer `id`, `name`, and `email`; the ID must be a positive integer, and a missing event returns `404`.
 - Event creation requires `title`, `description`, `category`, ISO `date`, `location`, positive integer `total_seats`, and non-negative numeric `price`.
 
 ## Current structure
@@ -93,10 +94,10 @@ src/
 │   └── validate.ts     # Zod request validation
 ├── module/
 │   ├── auth/           # Signup and login routes, controllers, services, repository, and schemas
-│   └── event/          # Event create/list routes, controllers, services, repository, and validation
+│   └── event/          # Event create/list/detail routes, controllers, services, repository, and validation
 └── server.ts           # Initializes the database and starts the server
 ```
 
 ## Planned assignment features
 
-The remaining assignment work includes event search, event detail/update/delete, authenticated ticket booking and cancellation, and final API documentation.
+The remaining assignment work includes event search, event update/delete, authenticated ticket booking and cancellation, and final API documentation.
