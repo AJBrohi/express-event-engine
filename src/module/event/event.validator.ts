@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const eventValidation = z.object({
+const eventCreateValidation = z.object({
   body: z.object({
     title: z.string().nonempty(),
     description: z.string().nonempty(),
@@ -18,4 +18,20 @@ const eventIDValidation = z.object({
   }),
 });
 
-export const eventValidator = { eventValidation, eventIDValidation };
+const eventEditValidation = z.object({
+  body: z.object({
+    title: z.string().nonempty(),
+    description: z.string().nonempty(),
+    category: z.string().nonempty(),
+    date: z.iso.datetime(),
+    location: z.string().nonempty(),
+    total_seats: z.number().int().positive(),
+    price: z.number().nonnegative(),
+  }).partial().refine((body) => Object.keys(body).length > 0),
+});
+
+export const eventValidator = {
+  eventCreateValidation,
+  eventIDValidation,
+  eventEditValidation,
+};

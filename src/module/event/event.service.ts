@@ -1,4 +1,5 @@
-import type { IEvent } from "./event.interface";
+import { AppError } from "../../utils/AppError";
+import type { IEvent, PartialEvent } from "./event.interface";
 import { eventRepository } from "./event.repository";
 
 const createEventIntoDB = (payload: IEvent, id: number) => {
@@ -13,8 +14,27 @@ const getEventByIDFromDB = async (id: number) => {
   return await eventRepository.getEventByIDQueries(id);
 };
 
+const updateEventByIDFromDB = async (
+  payload: PartialEvent,
+  eid: number,
+  uid: number,
+) => {
+  const event = await eventRepository.getEventByIDQueries(eid);
+
+  if (event.rowCount === 0) {
+    throw new AppError(404, "Event not found");
+  }
+
+  if (event.rows[0].organizer_id !== uid) {
+    throw new AppError(403, "Not the owner");
+  }
+
+  return await eventRepository.updateEventQueries(payload, eid);
+};
+
 export const eventService = {
   createEventIntoDB,
   getEventFromDB,
   getEventByIDFromDB,
+  updateEventByIDFromDB,
 };

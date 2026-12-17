@@ -9,13 +9,25 @@ const router = Router();
 
 router.post(
   "/",
-  validate(eventValidator.eventValidation),
+  validate(eventValidator.eventCreateValidation),
   auth(USER_ROLE.organizer),
   eventController.createEvent,
 );
 
 router.get("/", eventController.getEvent);
 
-router.get("/:id", validate(eventValidator.eventIDValidation), eventController.getEventByID);
+router.get(
+  "/:id",
+  validate(eventValidator.eventIDValidation),
+  eventController.getEventByID,
+);
+
+router.patch(
+  "/:id",
+  validate(eventValidator.eventIDValidation),
+  validate(eventValidator.eventEditValidation),
+  auth(USER_ROLE.organizer),
+  eventController.updateEventByID,
+);
 
 export const eventRoute = router;

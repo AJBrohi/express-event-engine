@@ -8,3 +8,5 @@ export interface IEvent {
   available_seats: number;
   price: number;
 }
+
+export type PartialEvent = Partial<IEvent>;

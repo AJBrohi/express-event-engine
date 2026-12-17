@@ -26,7 +26,7 @@ const getEvent = async (req: Request, res: Response, next: NextFunction) => {
 
     res.status(200).json({
       success: true,
-      message: "Event retrieved successfully",
+      message: "Events retrieved successfully",
       data: result.rows,
     });
   } catch (error) {
@@ -46,7 +46,9 @@ const getEventByID = async (
 
     const result = await eventService.getEventByIDFromDB(Number(req.params.id));
 
-    if(result.rows.length === 0){throw new AppError(404, "Event not found");}
+    if (result.rows.length === 0) {
+      throw new AppError(404, "Event not found");
+    }
 
     res.status(200).json({
       success: true,
@@ -54,8 +56,40 @@ const getEventByID = async (
       data: result.rows[0],
     });
   } catch (error) {
-    next(error)
+    next(error);
   }
 };
 
-export const eventController = { createEvent, getEvent, getEventByID };
+const updateEventByID = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    if (!req.user) {
+      throw new AppError(401, "Missing or invalid token");
+    } else if (!req.params.id) {
+      throw new AppError(400, "invalid id");
+    }
+
+    const result = await eventService.updateEventByIDFromDB(req.body,
+      Number(req.params.id),
+      req.user.id,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Event updated successfully",
+      data: result.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const eventController = {
+  createEvent,
+  getEvent,
+  getEventByID,
+  updateEventByID,
+};
