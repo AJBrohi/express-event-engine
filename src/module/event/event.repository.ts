@@ -100,9 +100,54 @@ const updateEventQueries = async (payload: PartialEvent, id: number) => {
   );
 };
 
+const deleteEventQueries = async (id: number) => {
+  const safeTransaction = await pool.connect();
+
+  try {
+    await safeTransaction.query(`BEGIN`);
+
+    const locked = await safeTransaction.query(
+      `SELECT organizer_id FROM events WHERE id = $1 FOR UPDATE `,
+      [id],
+    );
+
+    if (locked.rowCount === 0) {
+      throw new AppError(404, "Event not found");
+    }
+
+    const confirmedBookings = await safeTransaction.query(
+      `
+     SELECT 1 FROM bookings WHERE event_id=$1 AND status='confirmed' LIMIT 1
+    `,
+      [id],
+    );
+
+    if (confirmedBookings.rows.length > 0) {
+      throw new AppError(400, "Cannot delete an event with confirmed bookings");
+    }
+
+    const result = await safeTransaction.query(
+      `
+    DELETE FROM events WHERE id=$1
+    `,
+      [id],
+    );
+
+    await safeTransaction.query(`COMMIT`);
+
+    return result;
+  } catch (error) {
+    await safeTransaction.query("ROLLBACK");
+    throw error;
+  } finally {
+    safeTransaction.release();
+  }
+};
+
 export const eventRepository = {
   createEventQueries,
   getEventQueries,
   getEventByIDQueries,
   updateEventQueries,
+  deleteEventQueries,
 };

@@ -32,9 +32,24 @@ const updateEventByIDFromDB = async (
   return await eventRepository.updateEventQueries(payload, eid);
 };
 
+const deleteEventByIDFromDB = async (eid: number, uid: number) => {
+  const event = await eventRepository.getEventByIDQueries(eid);
+
+  if (event.rowCount === 0) {
+    throw new AppError(404, "Event not found");
+  }
+
+  if (event.rows[0].organizer_id !== uid) {
+    throw new AppError(403, "Not the owner");
+  }
+
+  return await eventRepository.deleteEventQueries(eid);
+};
+
 export const eventService = {
   createEventIntoDB,
   getEventFromDB,
   getEventByIDFromDB,
   updateEventByIDFromDB,
+  deleteEventByIDFromDB,
 };

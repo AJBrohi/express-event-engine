@@ -72,7 +72,8 @@ const updateEventByID = async (
       throw new AppError(400, "invalid id");
     }
 
-    const result = await eventService.updateEventByIDFromDB(req.body,
+    const result = await eventService.updateEventByIDFromDB(
+      req.body,
       Number(req.params.id),
       req.user.id,
     );
@@ -87,9 +88,37 @@ const updateEventByID = async (
   }
 };
 
+const deleteEventByID = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    if (!req.user) {
+      throw new AppError(401, "Missing or invalid token");
+    } else if (!req.params.id) {
+      throw new AppError(400, "invalid id");
+    }
+
+    await eventService.deleteEventByIDFromDB(
+      Number(req.params.id),
+      req.user.id,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Event deleted successfully",
+      data: null,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const eventController = {
   createEvent,
   getEvent,
   getEventByID,
   updateEventByID,
+  deleteEventByID,
 };

@@ -61,8 +61,11 @@ let originalCreateEventQueries: typeof eventRepository.createEventQueries;
 let originalGetEventQueries: typeof eventRepository.getEventQueries;
 let originalGetEventByIDQueries: typeof eventRepository.getEventByIDQueries;
 let originalUpdateEventQueries: typeof eventRepository.updateEventQueries;
+let originalDeleteEventQueries: typeof eventRepository.deleteEventQueries;
 let createdWith: { payload: Record<string, unknown>; id: number } | undefined;
 let updatedWith: { payload: PartialEvent; id: number } | undefined;
+let hasConfirmedBooking = false;
+let deletedEventID: number | undefined;
 let listedEvents: object[] = [createdEvent];
 
 before(async () => {
@@ -73,6 +76,7 @@ before(async () => {
   originalGetEventQueries = eventRepository.getEventQueries;
   originalGetEventByIDQueries = eventRepository.getEventByIDQueries;
   originalUpdateEventQueries = eventRepository.updateEventQueries;
+  originalDeleteEventQueries = eventRepository.deleteEventQueries;
 
   authRepository.findUserByID = async (id) =>
     queryResult("SELECT", [
@@ -112,6 +116,17 @@ before(async () => {
 
     return queryResult("UPDATE", [updatedEvent]);
   };
+  eventRepository.deleteEventQueries = async (id) => {
+    deletedEventID = id;
+    if (hasConfirmedBooking) {
+      throw new AppError(
+        400,
+        "Cannot delete an event with confirmed bookings",
+      );
+    }
+
+    return queryResult("DELETE", []);
+  };
 
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -126,6 +141,7 @@ after(async () => {
   eventRepository.getEventQueries = originalGetEventQueries;
   eventRepository.getEventByIDQueries = originalGetEventByIDQueries;
   eventRepository.updateEventQueries = originalUpdateEventQueries;
+  eventRepository.deleteEventQueries = originalDeleteEventQueries;
   config.jwt_secret = originalJwtSecret;
   await new Promise<void>((resolve, reject) => {
     server.close((error) => (error ? reject(error) : resolve()));
@@ -392,6 +408,178 @@ test("event endpoints", async (t) => {
       Object.defineProperty(pool, "query", {
         configurable: true,
         value: originalPoolQuery,
+      });
+    }
+  });
+
+  await t.test("deletes an owned event when it has no confirmed bookings", async () => {
+    hasConfirmedBooking = false;
+    deletedEventID = undefined;
+    const response = await fetch(`${baseUrl}/api/v1/events/${createdEvent.id}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${createToken(2, "organizer")}`,
+      },
+    });
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      success: true,
+      message: "Event deleted successfully",
+      data: null,
+    });
+    assert.equal(deletedEventID, createdEvent.id);
+  });
+
+  await t.test("refuses deletion when a confirmed booking exists", async () => {
+    hasConfirmedBooking = true;
+    const response = await fetch(`${baseUrl}/api/v1/events/${createdEvent.id}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${createToken(2, "organizer")}`,
+      },
+    });
+
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      message: "Cannot delete an event with confirmed bookings",
+    });
+  });
+
+  await t.test("rejects unauthorized and non-owner deletion requests", async () => {
+    const missingToken = await fetch(
+      `${baseUrl}/api/v1/events/${createdEvent.id}`,
+      { method: "DELETE" },
+    );
+    const attendee = await fetch(
+      `${baseUrl}/api/v1/events/${createdEvent.id}`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${createToken(1, "attendee")}`,
+        },
+      },
+    );
+    const otherOrganizer = await fetch(
+      `${baseUrl}/api/v1/events/${createdEvent.id}`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${createToken(3, "organizer")}`,
+        },
+      },
+    );
+
+    assert.equal(missingToken.status, 401);
+    assert.equal(attendee.status, 403);
+    assert.equal(otherOrganizer.status, 403);
+  });
+
+  await t.test("returns 400 for an invalid ID and 404 for a missing event", async () => {
+    const invalidID = await fetch(`${baseUrl}/api/v1/events/not-an-id`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${createToken(2, "organizer")}`,
+      },
+    });
+    const missingEvent = await fetch(`${baseUrl}/api/v1/events/999`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${createToken(2, "organizer")}`,
+      },
+    });
+
+    assert.equal(invalidID.status, 400);
+    assert.equal(missingEvent.status, 404);
+  });
+
+  await t.test("repository handles deletion transaction and concurrent disappearance", async () => {
+    const originalPoolConnect = pool.connect;
+    const queries: { sql: string; values?: unknown[] }[] = [];
+    let confirmedBookingRows: object[] = [];
+    let lockedEventRows: object[] = [{ organizer_id: 2 }];
+    let releaseCount = 0;
+
+    Object.defineProperty(pool, "connect", {
+      configurable: true,
+      value: async () => ({
+        query: async (sql: string, values?: unknown[]) => {
+          queries.push({ sql, values });
+          if (sql.includes("FROM events")) {
+            return queryResult("SELECT", lockedEventRows);
+          }
+          if (sql.includes("FROM bookings")) {
+            return queryResult("SELECT", confirmedBookingRows);
+          }
+
+          return queryResult(sql.includes("DELETE") ? "DELETE" : sql, []);
+        },
+        release: () => {
+          releaseCount++;
+        },
+      }),
+    });
+
+    try {
+      await originalDeleteEventQueries(8);
+      const successfulDeleteQueries = [...queries];
+
+      queries.length = 0;
+      confirmedBookingRows = [{ id: 21 }];
+      await assert.rejects(
+        () => originalDeleteEventQueries(8),
+        (error: unknown) =>
+          error instanceof AppError &&
+          error.statusCode === 400 &&
+          error.message ===
+            "Cannot delete an event with confirmed bookings",
+      );
+      const rejectedDeleteQueries = [...queries];
+
+      queries.length = 0;
+      confirmedBookingRows = [];
+      lockedEventRows = [];
+      await assert.rejects(
+        () => originalDeleteEventQueries(8),
+        (error: unknown) =>
+          error instanceof AppError &&
+          error.statusCode === 404 &&
+          error.message === "Event not found",
+      );
+      const missingEventQueries = [...queries];
+
+      assert.equal(successfulDeleteQueries[0].sql.trim(), "BEGIN");
+      assert.match(successfulDeleteQueries[1].sql, /FROM events.*FOR UPDATE/s);
+      assert.deepEqual(successfulDeleteQueries[1].values, [8]);
+      assert.match(successfulDeleteQueries[2].sql, /status\s*=\s*'confirmed'/);
+      assert.deepEqual(successfulDeleteQueries[2].values, [8]);
+      assert.match(successfulDeleteQueries[3].sql, /DELETE FROM events/);
+      assert.deepEqual(successfulDeleteQueries[3].values, [8]);
+      assert.equal(successfulDeleteQueries[4].sql.trim(), "COMMIT");
+
+      assert.deepEqual(
+        rejectedDeleteQueries.map(({ sql }) => sql.trim()),
+        [
+          "BEGIN",
+          successfulDeleteQueries[1].sql.trim(),
+          successfulDeleteQueries[2].sql.trim(),
+          "ROLLBACK",
+        ],
+      );
+      assert.deepEqual(
+        missingEventQueries.map(({ sql }) => sql.trim()),
+        [
+          "BEGIN",
+          successfulDeleteQueries[1].sql.trim(),
+          "ROLLBACK",
+        ],
+      );
+      assert.equal(releaseCount, 3);
+    } finally {
+      Object.defineProperty(pool, "connect", {
+        configurable: true,
+        value: originalPoolConnect,
       });
     }
   });

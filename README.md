@@ -4,7 +4,7 @@ EventHive is a TypeScript and Express backend for a community event and ticket b
 
 ## Project status
 
-The project has the Express and PostgreSQL foundation, shared validation and error handling, user registration, login, JWT authentication, organizer-only event creation, public event listing, and public individual-event lookup. Event-list search is deferred to the final assignment step; event update/delete and ticket booking are not implemented yet.
+The project has the Express and PostgreSQL foundation, shared validation and error handling, user registration, login, JWT authentication, and event creation, browsing, updating, and deletion. Event-list search, ticket booking/cancellation, and final API documentation remain.
 
 ## Requirements
 
@@ -69,13 +69,15 @@ These tests exercise the HTTP routes and middleware with repository stubs, so th
 - The token includes the user's `id` and `role` and expires according to `JWT_EXPIRES_IN`
 - Errors: `400` for invalid input and `401` with the same message for an unknown email or incorrect password
 
-The authentication middleware verifies signed, unexpired tokens, accepts either `Authorization: Bearer <token>` or `Authorization: <token>`, and attaches the current user's `id` and `role` to `req.user`. Event creation uses it to restrict access to organizers; protected booking routes will be added in later steps.
+The authentication middleware verifies signed, unexpired tokens, accepts either `Authorization: Bearer <token>` or `Authorization: <token>`, and attaches the current user's `id` and `role` to `req.user`. Event creation, update, and deletion are restricted to organizers; update and deletion also check event ownership.
 
 ### Events
 
 - `POST /api/v1/events` (organizer only): creates an event using the authenticated organizer ID and initializes `available_seats` to `total_seats`.
 - `GET /api/v1/events` (public): returns events ordered newest first. Search filtering is deferred and is not currently supported.
 - `GET /api/v1/events/:id` (public): returns one event with nested organizer `id`, `name`, and `email`; the ID must be a positive integer, and a missing event returns `404`.
+- `PATCH /api/v1/events/:id` (organizer and owner): updates supplied fields. When `total_seats` changes, it cannot be lower than confirmed tickets and `available_seats` is recalculated.
+- `DELETE /api/v1/events/:id` (organizer and owner): deletes an event only when it has no confirmed bookings. The check and delete run in a transaction; bookings are removed by the database's event foreign-key cascade.
 - Event creation requires `title`, `description`, `category`, ISO `date`, `location`, positive integer `total_seats`, and non-negative numeric `price`.
 
 ## Current structure
@@ -94,10 +96,10 @@ src/
 │   └── validate.ts     # Zod request validation
 ├── module/
 │   ├── auth/           # Signup and login routes, controllers, services, repository, and schemas
-│   └── event/          # Event create/list/detail routes, controllers, services, repository, and validation
+│   └── event/          # Event create/list/detail/update/delete routes, controllers, services, repository, and validation
 └── server.ts           # Initializes the database and starts the server
 ```
 
 ## Planned assignment features
 
-The remaining assignment work includes event search, event update/delete, authenticated ticket booking and cancellation, and final API documentation.
+The remaining assignment work includes event search, authenticated ticket booking and cancellation, complete API documentation, deployment, and submission materials.
