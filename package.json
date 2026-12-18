@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch ./src/server.ts",
-    "test": "tsx --test test/auth.signup.test.ts test/auth.login.test.ts test/auth.middleware.test.ts test/event.test.ts"
+    "test": "tsx --test test/auth.signup.test.ts test/auth.login.test.ts test/auth.middleware.test.ts test/event.test.ts test/bookings.test.ts"
   },
   "repository": {
     "type": "git",

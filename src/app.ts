@@ -5,6 +5,7 @@ import express, {
 } from "express";
 import { appError } from "./middleware/errorHandler";
 import { authRoute } from "./module/auth/auth.route";
+import { bookingsRoute } from "./module/bookings/bookings.route";
 import { eventRoute } from "./module/event/event.route";
 
 const app: Application = express();
@@ -22,6 +23,8 @@ app.get("/", (req: Request, res: Response) => {
 app.use("/api/v1/auth", authRoute);
 
 app.use("/api/v1/events", eventRoute);
+
+app.use("/api/v1/bookings", bookingsRoute);
 
 // Unknown route handler
 app.use((req: Request, res: Response) => {

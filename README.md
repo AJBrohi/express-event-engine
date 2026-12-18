@@ -4,7 +4,7 @@ EventHive is a TypeScript and Express backend for a community event and ticket b
 
 ## Project status
 
-The project has the Express and PostgreSQL foundation, shared validation and error handling, user registration, login, JWT authentication, and event creation, browsing, updating, and deletion. Event-list search, ticket booking/cancellation, and final API documentation remain.
+The project has the Express and PostgreSQL foundation, shared validation and error handling, user registration, login, JWT authentication, event management, and transactional ticket booking. Event-list search, booking history/cancellation, and final API documentation remain.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ The project has the Express and PostgreSQL foundation, shared validation and err
 
 ## Tests
 
-Run the signup, login, authentication middleware, and event endpoint tests with:
+Run the signup, login, authentication middleware, event, and booking tests with:
 
 ```bash
 npm test
@@ -80,6 +80,13 @@ The authentication middleware verifies signed, unexpired tokens, accepts either 
 - `DELETE /api/v1/events/:id` (organizer and owner): deletes an event only when it has no confirmed bookings. The check and delete run in a transaction; bookings are removed by the database's event foreign-key cascade.
 - Event creation requires `title`, `description`, `category`, ISO `date`, `location`, positive integer `total_seats`, and non-negative numeric `price`.
 
+### Bookings
+
+- `POST /api/v1/bookings` (authenticated attendee or organizer): accepts positive integer `event_id` and `tickets_booked`; the attendee ID comes from the authenticated user.
+- Booking rejects missing events (`404`), booking one's own event (`403`), past events (`400`), and insufficient seats (`400`).
+- Seat reservation and booking insertion run in one transaction after locking the event row, preventing concurrent bookings from overselling seats. The database calculates `total_price` from the event's current price.
+- `GET /api/v1/bookings` and booking cancellation are not implemented yet.
+
 ## Current structure
 
 ```text
@@ -96,10 +103,11 @@ src/
 │   └── validate.ts     # Zod request validation
 ├── module/
 │   ├── auth/           # Signup and login routes, controllers, services, repository, and schemas
-│   └── event/          # Event create/list/detail/update/delete routes, controllers, services, repository, and validation
+│   ├── event/          # Event create/list/detail/update/delete routes, controllers, services, repository, and validation
+│   └── bookings/       # Booking creation route, controller, service, repository, and validation
 └── server.ts           # Initializes the database and starts the server
 ```
 
 ## Planned assignment features
 
-The remaining assignment work includes event search, authenticated ticket booking and cancellation, complete API documentation, deployment, and submission materials.
+The remaining assignment work includes event search, booking history and cancellation, complete API documentation, deployment, and submission materials.
