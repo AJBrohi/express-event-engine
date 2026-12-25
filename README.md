@@ -4,7 +4,7 @@ EventHive is a TypeScript and Express backend for a community event and ticket b
 
 ## Project status
 
-The project has the Express and PostgreSQL foundation, shared validation and error handling, user registration, login, JWT authentication, event management, and transactional booking creation, listing, and cancellation. Event-list search and final API documentation remain.
+The project has the Express and PostgreSQL foundation, shared validation and error handling, user registration, login, JWT authentication, event management with optional search, and transactional booking creation, listing, and cancellation. Complete API documentation, deployment, and submission materials remain.
 
 ## Requirements
 
@@ -50,6 +50,7 @@ npm test
 ```
 
 These tests exercise the HTTP routes and middleware with repository stubs, so they do not need a live database.
+The current suite contains 53 passing tests. Transaction and concurrency tests use mocked PostgreSQL clients, so live database behavior has not yet been exercised.
 
 ## Implemented API
 
@@ -74,7 +75,8 @@ The authentication middleware verifies signed, unexpired tokens, accepts either 
 ### Events
 
 - `POST /api/v1/events` (organizer only): creates an event using the authenticated organizer ID and initializes `available_seats` to `total_seats`.
-- `GET /api/v1/events` (public): returns events ordered newest first. Search filtering is deferred and is not currently supported.
+- `GET /api/v1/events` (public): returns events ordered newest first.
+- Optional `search` query parameter: case-insensitive partial matching on event title or description, for example `GET /api/v1/events?search=TypeScript`.
 - `GET /api/v1/events/:id` (public): returns one event with nested organizer `id`, `name`, and `email`; the ID must be a positive integer, and a missing event returns `404`.
 - `PATCH /api/v1/events/:id` (organizer and owner): updates supplied fields. When `total_seats` changes, it cannot be lower than confirmed tickets and `available_seats` is recalculated.
 - `DELETE /api/v1/events/:id` (organizer and owner): deletes an event only when it has no confirmed bookings. The check and delete run in a transaction; bookings are removed by the database's event foreign-key cascade.
@@ -111,4 +113,4 @@ src/
 
 ## Planned assignment features
 
-The remaining assignment work includes event search, complete API documentation, deployment, and submission materials.
+The remaining assignment work includes complete API documentation, deployment, and submission materials.
