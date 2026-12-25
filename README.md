@@ -4,7 +4,7 @@ EventHive is a TypeScript and Express backend for a community event and ticket b
 
 ## Project status
 
-The project has the Express and PostgreSQL foundation, shared validation and error handling, user registration, login, JWT authentication, event management, and transactional ticket booking. Event-list search, booking history/cancellation, and final API documentation remain.
+The project has the Express and PostgreSQL foundation, shared validation and error handling, user registration, login, JWT authentication, event management, and transactional booking creation, listing, and cancellation. Event-list search and final API documentation remain.
 
 ## Requirements
 
@@ -85,7 +85,8 @@ The authentication middleware verifies signed, unexpired tokens, accepts either 
 - `POST /api/v1/bookings` (authenticated attendee or organizer): accepts positive integer `event_id` and `tickets_booked`; the attendee ID comes from the authenticated user.
 - Booking rejects missing events (`404`), booking one's own event (`403`), past events (`400`), and insufficient seats (`400`).
 - Seat reservation and booking insertion run in one transaction after locking the event row, preventing concurrent bookings from overselling seats. The database calculates `total_price` from the event's current price.
-- `GET /api/v1/bookings` and booking cancellation are not implemented yet.
+- `GET /api/v1/bookings` (authenticated): returns the current user's bookings newest first, including event details; an empty history returns `200` with an empty array.
+- `PATCH /api/v1/bookings/:id/cancel` (authenticated booking owner): rejects missing bookings (`404`), another user's booking (`403`), already-cancelled bookings (`409`), and events that have started (`400`). Cancelling updates the booking and restores event seats in one transaction, returning the updated booking.
 
 ## Current structure
 
@@ -104,10 +105,10 @@ src/
 ├── module/
 │   ├── auth/           # Signup and login routes, controllers, services, repository, and schemas
 │   ├── event/          # Event create/list/detail/update/delete routes, controllers, services, repository, and validation
-│   └── bookings/       # Booking creation route, controller, service, repository, and validation
+│   └── bookings/       # Booking creation, history, and cancellation routes, services, repository, and validation
 └── server.ts           # Initializes the database and starts the server
 ```
 
 ## Planned assignment features
 
-The remaining assignment work includes event search, booking history and cancellation, complete API documentation, deployment, and submission materials.
+The remaining assignment work includes event search, complete API documentation, deployment, and submission materials.

@@ -8,7 +8,10 @@ const bookEvent = async (req: Request, res: Response, next: NextFunction) => {
       throw new AppError(401, "Missing or invalid token");
     }
 
-    const result = await bookingsService.bookingEventFromDB(req.body, req.user.id);
+    const result = await bookingsService.bookingEventFromDB(
+      req.body,
+      req.user.id,
+    );
 
     res.status(201).json({
       success: true,
@@ -20,4 +23,49 @@ const bookEvent = async (req: Request, res: Response, next: NextFunction) => {
   }
 };
 
-export const bookingsController = { bookEvent };
+const viewEvent = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user) {
+      throw new AppError(401, "Missing or invalid token");
+    }
+
+    const result = await bookingsService.viewBookingFromDB(req.user.id);
+
+    res.status(200).json({
+      success: true,
+      message: "Bookings retrieved successfully",
+      data: result.rows,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const cancelBooking = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    if (!req.user) {
+      throw new AppError(401, "Missing or invalid token");
+    } else if (!req.params.id) {
+      throw new AppError(400, "invalid id");
+    }
+
+    const result = await bookingsService.cancelBookingFromDB(
+      req.user.id,
+      Number(req.params.id),
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Booking cancelled successfully",
+      data: result.rows[0],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const bookingsController = { bookEvent, viewEvent, cancelBooking };

@@ -21,6 +21,24 @@ const booking = {
   created_at: "2026-12-18T10:00:00.000Z",
   updated_at: "2026-12-18T10:00:00.000Z",
 };
+const cancelledBooking = {
+  ...booking,
+  status: "cancelled",
+  updated_at: "2026-12-20T10:00:00.000Z",
+};
+const listedBooking = {
+  id: booking.id,
+  event: {
+    id: booking.event_id,
+    title: "TypeScript Advanced Architecture",
+    date: "2027-01-01T10:00:00.000Z",
+    location: "Dhaka Tech Hub",
+  },
+  tickets_booked: booking.tickets_booked,
+  total_price: booking.total_price,
+  status: booking.status,
+  created_at: booking.created_at,
+};
 
 const queryResult = (command: string, rows: object[]) => ({
   command,
@@ -41,14 +59,22 @@ let baseUrl: string;
 let originalJwtSecret: string;
 let originalFindUserByID: typeof authRepository.findUserByID;
 let originalBookTicketQueries: typeof bookingsRepository.bookTicketQueries;
+let originalViewBookingQueries: typeof bookingsRepository.viewBookingQueries;
+let originalCancelBookingQueries: typeof bookingsRepository.cancelBookingQueries;
 let bookTicketCalls = 0;
 let bookingCall: { payload: { event_id: number; tickets_booked: number }; uid: number } | undefined;
+let listedBookings: object[] = [];
+let listedBookingsUserID: number | undefined;
+let cancelBookingCall: { uid: number; bid: number } | undefined;
+let cancelBookingError: AppError | undefined;
 
 before(async () => {
   originalJwtSecret = config.jwt_secret;
   config.jwt_secret = testSecret;
   originalFindUserByID = authRepository.findUserByID;
   originalBookTicketQueries = bookingsRepository.bookTicketQueries;
+  originalViewBookingQueries = bookingsRepository.viewBookingQueries;
+  originalCancelBookingQueries = bookingsRepository.cancelBookingQueries;
 
   authRepository.findUserByID = async (id) =>
     queryResult("SELECT", [
@@ -58,6 +84,17 @@ before(async () => {
     bookTicketCalls++;
     bookingCall = { payload, uid };
     return queryResult("INSERT", [booking]);
+  };
+  bookingsRepository.viewBookingQueries = async (uid) => {
+    listedBookingsUserID = uid;
+    return queryResult("SELECT", listedBookings);
+  };
+  bookingsRepository.cancelBookingQueries = async (uid, bid) => {
+    cancelBookingCall = { uid, bid };
+    if (cancelBookingError) {
+      throw cancelBookingError;
+    }
+    return queryResult("UPDATE", [cancelledBooking]);
   };
 
   server = app.listen(0, "127.0.0.1");
@@ -70,6 +107,8 @@ before(async () => {
 after(async () => {
   authRepository.findUserByID = originalFindUserByID;
   bookingsRepository.bookTicketQueries = originalBookTicketQueries;
+  bookingsRepository.viewBookingQueries = originalViewBookingQueries;
+  bookingsRepository.cancelBookingQueries = originalCancelBookingQueries;
   config.jwt_secret = originalJwtSecret;
   await new Promise<void>((resolve, reject) => {
     server.close((error) => (error ? reject(error) : resolve()));
@@ -131,6 +170,112 @@ test("POST /api/v1/bookings", async (t) => {
     assert.equal(unauthenticated.status, 401);
     assert.equal(invalid.status, 400);
     assert.equal(bookTicketCalls, 0);
+  });
+});
+
+test("GET /api/v1/bookings", async (t) => {
+  await t.test("returns the authenticated user's bookings newest first", async () => {
+    listedBookingsUserID = undefined;
+    listedBookings = [listedBooking, { ...listedBooking, id: 20 }];
+    const response = await fetch(`${baseUrl}/api/v1/bookings`, {
+      headers: { Authorization: `Bearer ${createToken(1, "attendee")}` },
+    });
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      success: true,
+      message: "Bookings retrieved successfully",
+      data: listedBookings,
+    });
+    assert.equal(listedBookingsUserID, 1);
+  });
+
+  await t.test("returns an empty array and requires authentication", async () => {
+    listedBookings = [];
+    const emptyResponse = await fetch(`${baseUrl}/api/v1/bookings`, {
+      headers: { Authorization: `Bearer ${createToken(1, "attendee")}` },
+    });
+    const unauthenticatedResponse = await fetch(
+      `${baseUrl}/api/v1/bookings`,
+    );
+
+    assert.equal(emptyResponse.status, 200);
+    assert.deepEqual(await emptyResponse.json(), {
+      success: true,
+      message: "Bookings retrieved successfully",
+      data: [],
+    });
+    assert.equal(unauthenticatedResponse.status, 401);
+  });
+});
+
+test("PATCH /api/v1/bookings/:id/cancel", async (t) => {
+  await t.test("returns the cancelled booking for its authenticated owner", async () => {
+    cancelBookingCall = undefined;
+    cancelBookingError = undefined;
+    const response = await fetch(
+      `${baseUrl}/api/v1/bookings/${booking.id}/cancel`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${createToken(1, "attendee")}`,
+        },
+      },
+    );
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      success: true,
+      message: "Booking cancelled successfully",
+      data: cancelledBooking,
+    });
+    assert.deepEqual(cancelBookingCall, { uid: 1, bid: booking.id });
+  });
+
+  await t.test("rejects missing authentication and invalid booking IDs", async () => {
+    const unauthenticatedResponse = await fetch(
+      `${baseUrl}/api/v1/bookings/${booking.id}/cancel`,
+      { method: "PATCH" },
+    );
+    const invalidIDResponse = await fetch(
+      `${baseUrl}/api/v1/bookings/not-an-id/cancel`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${createToken(1, "attendee")}`,
+        },
+      },
+    );
+
+    assert.equal(unauthenticatedResponse.status, 401);
+    assert.equal(invalidIDResponse.status, 400);
+  });
+
+  await t.test("forwards cancellation business errors", async () => {
+    for (const error of [
+      new AppError(404, "Booking not found"),
+      new AppError(403, "Attendee Mismatched"),
+      new AppError(409, "Booking already cancelled"),
+      new AppError(400, "Event already passed"),
+    ]) {
+      cancelBookingError = error;
+      const response = await fetch(
+        `${baseUrl}/api/v1/bookings/${booking.id}/cancel`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${createToken(1, "attendee")}`,
+          },
+        },
+      );
+
+      assert.equal(response.status, error.statusCode);
+      assert.deepEqual(await response.json(), {
+        success: false,
+        message: error.message,
+      });
+    }
+    cancelBookingError = undefined;
   });
 });
 
@@ -281,6 +426,161 @@ test("booking repository transaction", async (t) => {
     Object.defineProperty(pool, "query", {
       configurable: true,
       value: originalPoolQuery,
+    });
+  }
+});
+
+test("booking cancellation transaction", async (t) => {
+  const originalPoolConnect = pool.connect;
+  const queries: { sql: string; values?: unknown[] }[] = [];
+  let releaseCount = 0;
+  let bookingRows: object[] = [
+    { ...booking, attendee_id: 1, status: "confirmed" },
+  ];
+  let eventRows: object[] = [
+    { id: 8, date: new Date(Date.now() + 60_000), available_seats: 3 },
+  ];
+  let failEventUpdate = false;
+
+  Object.defineProperty(pool, "connect", {
+    configurable: true,
+    value: async () => ({
+      query: async (sql: string, values?: unknown[]) => {
+        queries.push({ sql, values });
+        if (/FROM bookings/i.test(sql)) {
+          return queryResult("SELECT", bookingRows);
+        }
+        if (/FROM events/i.test(sql)) {
+          return queryResult("SELECT", eventRows);
+        }
+        if (/UPDATE bookings/i.test(sql)) {
+          return queryResult("UPDATE", [cancelledBooking]);
+        }
+        if (/UPDATE events/i.test(sql)) {
+          if (failEventUpdate) {
+            throw new Error("event inventory update failed");
+          }
+          return queryResult("UPDATE", []);
+        }
+
+        return queryResult(sql.trim(), []);
+      },
+      release: () => {
+        releaseCount++;
+      },
+    }),
+  });
+
+  try {
+    await t.test("locks booking and event, updates both, and commits", async () => {
+      const result = await originalCancelBookingQueries(1, booking.id);
+
+      assert.deepEqual(result.rows[0], cancelledBooking);
+      assert.equal(queries[0].sql.trim(), "BEGIN");
+      assert.match(queries[1].sql, /FROM bookings.*FOR UPDATE/i);
+      assert.deepEqual(queries[1].values, [booking.id]);
+      assert.match(queries[2].sql, /FROM events.*FOR UPDATE/i);
+      assert.deepEqual(queries[2].values, [booking.event_id]);
+      assert.match(queries[3].sql, /UPDATE bookings.*RETURNING \*/is);
+      assert.deepEqual(queries[3].values, [booking.id, 1]);
+      assert.match(queries[4].sql, /UPDATE events SET available_seats = \$1/i);
+      assert.deepEqual(queries[4].values, [5, booking.event_id]);
+      assert.equal(queries[5].sql.trim(), "COMMIT");
+      assert.equal(releaseCount, 1);
+    });
+
+    await t.test("rolls back for missing, non-owned, cancelled, or past bookings", async () => {
+      const cases = [
+        {
+          bookings: [],
+          events: eventRows,
+          uid: 1,
+          status: 404,
+          message: "Booking not found",
+          eventQueryExpected: false,
+        },
+        {
+          bookings: [{ ...booking, attendee_id: 2, status: "confirmed" }],
+          events: eventRows,
+          uid: 1,
+          status: 403,
+          message: "Attendee Mismatched",
+          eventQueryExpected: false,
+        },
+        {
+          bookings: [{ ...booking, attendee_id: 1, status: "cancelled" }],
+          events: eventRows,
+          uid: 1,
+          status: 409,
+          message: "Booking already cancelled",
+          eventQueryExpected: false,
+        },
+        {
+          bookings: [{ ...booking, attendee_id: 1, status: "confirmed" }],
+          events: [
+            { id: 8, date: new Date(Date.now() - 60_000), available_seats: 3 },
+          ],
+          uid: 1,
+          status: 400,
+          message: "Event already passed",
+          eventQueryExpected: true,
+        },
+        {
+          bookings: [{ ...booking, attendee_id: 1, status: "confirmed" }],
+          events: [],
+          uid: 1,
+          status: 404,
+          message: "Event not found",
+          eventQueryExpected: true,
+        },
+      ];
+
+      for (const testCase of cases) {
+        queries.length = 0;
+        bookingRows = testCase.bookings;
+        eventRows = testCase.events;
+        await assert.rejects(
+          () => originalCancelBookingQueries(testCase.uid, booking.id),
+          (error: unknown) =>
+            error instanceof AppError &&
+            error.statusCode === testCase.status &&
+            error.message === testCase.message,
+        );
+
+        assert.equal(queries[0].sql.trim(), "BEGIN");
+        assert.equal(
+          queries.some(({ sql }) => /FROM events/i.test(sql)),
+          testCase.eventQueryExpected,
+        );
+        assert.equal(queries.at(-1)?.sql.trim(), "ROLLBACK");
+        assert.equal(
+          queries.some(({ sql }) => /UPDATE (bookings|events)/i.test(sql)),
+          false,
+        );
+      }
+
+      assert.equal(releaseCount, 6);
+    });
+
+    await t.test("rolls back and releases if restoring inventory fails", async () => {
+      queries.length = 0;
+      bookingRows = [{ ...booking, attendee_id: 1, status: "confirmed" }];
+      eventRows = [
+        { id: 8, date: new Date(Date.now() + 60_000), available_seats: 3 },
+      ];
+      failEventUpdate = true;
+
+      await assert.rejects(
+        () => originalCancelBookingQueries(1, booking.id),
+        /event inventory update failed/,
+      );
+      assert.equal(queries.at(-1)?.sql.trim(), "ROLLBACK");
+      assert.equal(releaseCount, 7);
+    });
+  } finally {
+    Object.defineProperty(pool, "connect", {
+      configurable: true,
+      value: originalPoolConnect,
     });
   }
 });

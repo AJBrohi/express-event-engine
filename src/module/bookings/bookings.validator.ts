@@ -7,4 +7,13 @@ const bookingTicketValidation = z.object({
   }),
 });
 
-export const bookingsValidator = { bookingTicketValidation };
+const bookingIDValidation = z.object({
+  params: z.object({
+    id: z.coerce.number().int().positive(),
+  }),
+});
+
+export const bookingsValidator = {
+  bookingTicketValidation,
+  bookingIDValidation,
+};

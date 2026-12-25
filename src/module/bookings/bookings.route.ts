@@ -14,4 +14,17 @@ router.post(
   bookingsController.bookEvent,
 );
 
+router.get(
+  "/",
+  auth(USER_ROLE.attendee, USER_ROLE.organizer),
+  bookingsController.viewEvent,
+);
+
+router.patch(
+  "/:id/cancel",
+  validate(bookingsValidator.bookingIDValidation),
+  auth(USER_ROLE.attendee, USER_ROLE.organizer),
+  bookingsController.cancelBooking,
+);
+
 export const bookingsRoute = router;
