@@ -67,6 +67,7 @@ let updatedWith: { payload: PartialEvent; id: number } | undefined;
 let hasConfirmedBooking = false;
 let deletedEventID: number | undefined;
 let listedEvents: object[] = [createdEvent];
+let listedSearch: string | undefined;
 
 before(async () => {
   originalJwtSecret = config.jwt_secret;
@@ -97,8 +98,10 @@ before(async () => {
       },
     ]);
   };
-  eventRepository.getEventQueries = async () =>
-    queryResult("SELECT", listedEvents);
+  eventRepository.getEventQueries = async (search) => {
+    listedSearch = search;
+    return queryResult("SELECT", listedEvents);
+  };
   eventRepository.getEventByIDQueries = async (id) =>
     queryResult("SELECT", id === createdEvent.id ? [eventWithOrganizer] : []);
   eventRepository.updateEventQueries = async (payload, id) => {
@@ -204,6 +207,7 @@ test("event endpoints", async (t) => {
   });
 
   await t.test("returns public event results, including an empty list", async () => {
+    listedSearch = undefined;
     const response = await fetch(`${baseUrl}/api/v1/events`);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), {
@@ -211,6 +215,7 @@ test("event endpoints", async (t) => {
       message: "Events retrieved successfully",
       data: [createdEvent],
     });
+    assert.equal(listedSearch, undefined);
 
     listedEvents = [];
     const emptyResponse = await fetch(`${baseUrl}/api/v1/events`);
@@ -220,6 +225,17 @@ test("event endpoints", async (t) => {
       message: "Events retrieved successfully",
       data: [],
     });
+  });
+
+  await t.test("passes the optional search query to event listing", async () => {
+    listedSearch = undefined;
+    listedEvents = [createdEvent];
+    const response = await fetch(
+      `${baseUrl}/api/v1/events?search=TypeScript`,
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(listedSearch, "TypeScript");
   });
 
   await t.test("returns an individual event with nested organizer details", async () => {

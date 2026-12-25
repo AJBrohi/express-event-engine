@@ -6,8 +6,8 @@ const createEventIntoDB = (payload: IEvent, id: number) => {
   return eventRepository.createEventQueries(payload, id);
 };
 
-const getEventFromDB = async () => {
-  return await eventRepository.getEventQueries();
+const getEventFromDB = async (search?: string) => {
+  return await eventRepository.getEventQueries(search);
 };
 
 const getEventByIDFromDB = async (id: number) => {

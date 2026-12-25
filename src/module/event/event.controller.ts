@@ -22,7 +22,9 @@ const createEvent = async (req: Request, res: Response, next: NextFunction) => {
 
 const getEvent = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const result = await eventService.getEventFromDB();
+    const search =
+      typeof req.query.search === "string" ? req.query.search : undefined;
+    const result = await eventService.getEventFromDB(search);
 
     res.status(200).json({
       success: true,

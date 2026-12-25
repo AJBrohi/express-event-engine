@@ -18,6 +18,12 @@ const eventIDValidation = z.object({
   }),
 });
 
+const eventListValidation = z.object({
+  query: z.object({
+    search: z.string().optional(),
+  }),
+});
+
 const eventEditValidation = z.object({
   body: z.object({
     title: z.string().nonempty(),
@@ -33,5 +39,6 @@ const eventEditValidation = z.object({
 export const eventValidator = {
   eventCreateValidation,
   eventIDValidation,
+  eventListValidation,
   eventEditValidation,
 };

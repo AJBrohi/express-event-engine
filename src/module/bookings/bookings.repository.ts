@@ -118,7 +118,7 @@ const cancelBookingQueries = async (uid: number, bid: number) => {
       throw new AppError(404, "Event not found");
     }
 
-    if (event.date.getTime() < Date.now()) {
+    if (event.date.getTime() <= Date.now()) {
       throw new AppError(400, "Event already passed");
     }
 

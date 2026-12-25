@@ -14,7 +14,11 @@ router.post(
   eventController.createEvent,
 );
 
-router.get("/", eventController.getEvent);
+router.get(
+  "/",
+  validate(eventValidator.eventListValidation),
+  eventController.getEvent,
+);
 
 router.get(
   "/:id",
