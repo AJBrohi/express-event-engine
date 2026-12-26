@@ -92,7 +92,7 @@ test("POST /api/v1/auth/signup", async (t) => {
       async () => {
         const response = await postSignup({
           name: "Sarah Connor",
-          email: "SARAH@EVENTHIVE.COM",
+          email: "SARAH@EXAMPLE.COM",
           password,
           role: "organizer",
         });
@@ -104,7 +104,7 @@ test("POST /api/v1/auth/signup", async (t) => {
           data: {
             id: 1,
             name: "Sarah Connor",
-            email: "sarah@eventhive.com",
+            email: "sarah@example.com",
             role: "organizer",
             created_at: "2026-11-15T09:00:00.000Z",
             updated_at: "2026-11-15T09:00:00.000Z",

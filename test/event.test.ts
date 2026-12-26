@@ -35,7 +35,7 @@ const eventWithOrganizer = {
   organizer: {
     id: 2,
     name: "Sarah Connor",
-    email: "sarah@eventhive.com",
+    email: "sarah@example.com",
   },
 };
 
