@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { trackEvent } from "../../utils/analytics";
 import { AppError } from "../../utils/AppError";
 import { bookingsService } from "./bookings.service";
 
@@ -12,6 +13,13 @@ const bookEvent = async (req: Request, res: Response, next: NextFunction) => {
       req.body,
       req.user.id,
     );
+
+    // Track event booking
+    await trackEvent("event_booked", {
+      userId: req.user.id,
+      eventId: req.body.event_id,
+      tickets: req.body.number_of_tickets,
+    });
 
     res.status(201).json({
       success: true,
@@ -57,6 +65,12 @@ const cancelBooking = async (
       req.user.id,
       Number(req.params.id),
     );
+
+    // Track booking cancellation
+    await trackEvent("booking_cancelled", {
+      userId: req.user.id,
+      bookingId: Number(req.params.id),
+    });
 
     res.status(200).json({
       success: true,

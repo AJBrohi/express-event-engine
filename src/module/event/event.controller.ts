@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { trackEvent } from "../../utils/analytics";
 import { AppError } from "../../utils/AppError";
 import { eventService } from "./event.service";
 
@@ -9,6 +10,13 @@ const createEvent = async (req: Request, res: Response, next: NextFunction) => {
     }
 
     const result = await eventService.createEventIntoDB(req.body, req.user.id);
+
+    // Track event creation
+    await trackEvent("event_created", {
+      userId: req.user.id,
+      eventName: req.body.name,
+      eventDate: req.body.date,
+    });
 
     res.status(201).json({
       success: true,
@@ -106,6 +114,12 @@ const deleteEventByID = async (
       Number(req.params.id),
       req.user.id,
     );
+
+    // Track event deletion
+    await trackEvent("event_deleted", {
+      userId: req.user.id,
+      eventId: Number(req.params.id),
+    });
 
     res.status(200).json({
       success: true,
