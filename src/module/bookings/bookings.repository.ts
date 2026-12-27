@@ -68,7 +68,7 @@ const viewBookingQueries = async (uid: number) => {
     bookings.id, jsonb_build_object(
     'id', events.id,
     'title', events.title,
-    'date', events.date,
+    'date', to_char(events.date, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
     'location', events.location
     ) AS event,
      bookings.tickets_booked, bookings.total_price, bookings.status, bookings.created_at

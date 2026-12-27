@@ -3,6 +3,10 @@ import config from "../config";
 
 export const pool = new Pool({ connectionString: config.connection_string });
 
+pool.on("error", (err) => {
+  console.error("Unexpected PostgreSQL pool error", err);
+});
+
 export const initDB = async () => {
   try {
     await pool.query(`
