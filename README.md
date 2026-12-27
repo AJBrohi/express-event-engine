@@ -2,15 +2,27 @@
 
 Express Event Engine is a TypeScript and Express REST API for community event management and ticket booking, backed by PostgreSQL.
 
-## Project status
+**Live API:** [https://express-event-engine.vercel.app](https://express-event-engine.vercel.app)
 
-The implemented API includes registration, login, JWT authentication, role and ownership authorization, event management, event search, transactional booking creation/cancellation, and booking history.
+## Features
 
-The API is deployed on Vercel with a Neon PostgreSQL database. Final submission materials remain.
+- Registration and login with JWT authentication
+- Attendee and organizer roles, with ownership checks on events and bookings
+- Event creation, updates, deletion, and search
+- Ticket booking and cancellation with automatic seat counts
+- Database transactions and row locks that prevent overselling
+- Request validation and consistent error responses
 
-## Live deployment
+The API is deployed on Vercel with a Neon PostgreSQL database.
 
-Production API: [https://express-event-engine.vercel.app](https://express-event-engine.vercel.app)
+## Video walkthrough
+
+Short videos explaining how the main security features work.
+
+| Topic | Video |
+| --- | --- |
+| JWT authentication flow | [Watch](https://drive.google.com/file/d/1653lqlvRqiYVRG2i0N-xVk6ttcj2oR-k/view) |
+| Role-based authorization | [Watch](https://drive.google.com/file/d/1PV5L2wvjSLROZoLPwi7h_AcbXi7sem4b/view) |
 
 ## Technology
 
@@ -24,9 +36,11 @@ Production API: [https://express-event-engine.vercel.app](https://express-event-
 
 ## Setup
 
-### 1. Install dependencies
+### 1. Clone and install
 
 ```bash
+git clone https://github.com/AJBrohi/express-event-engine.git
+cd express-event-engine
 npm install
 ```
 
@@ -63,7 +77,7 @@ Run strict TypeScript checking with:
 npx tsc --noEmit
 ```
 
-The HTTP and repository tests currently use repository stubs and mocked PostgreSQL transaction clients. They cover endpoint behavior and transaction ordering but do not exercise a live PostgreSQL server or concurrent connections.
+The tests cover endpoint behavior, permissions, and transaction ordering. They use repository stubs and mocked PostgreSQL clients, so no database is needed to run them.
 
 ## Authentication
 
@@ -74,7 +88,7 @@ Authorization: Bearer <JWT_TOKEN>
 Authorization: <JWT_TOKEN>
 ```
 
-The JWT contains `id` and `role`. Authentication reloads the current database role before authorization. Event creation, update, and deletion require `organizer`; booking endpoints allow authenticated attendees and organizers.
+The JWT contains `id` and `role`. Authentication reloads the current database role before authorization. Only organizers can create events, and only the organizer who owns an event can update or delete it. Booking endpoints allow authenticated attendees and organizers.
 
 ## API endpoints
 
@@ -84,8 +98,8 @@ The JWT contains `id` and `role`. Authentication reloads the current database ro
 
 ```json
 {
-  "name": "Sarah Connor",
-  "email": "sarah@example.com",
+  "name": "Nusrat Jahan",
+  "email": "nusrat@example.com",
   "password": "securePassword123",
   "role": "organizer"
 }
@@ -102,7 +116,7 @@ The JWT contains `id` and `role`. Authentication reloads the current database ro
 
 ```json
 {
-  "email": "sarah@example.com",
+  "email": "nusrat@example.com",
   "password": "securePassword123"
 }
 ```
@@ -117,11 +131,11 @@ The JWT contains `id` and `role`. Authentication reloads the current database ro
 
 ```json
 {
-  "title": "TypeScript Advanced Architecture",
-  "description": "Deep dive into enterprise TypeScript patterns.",
+  "title": "Dhaka Cloud and DevOps Conference",
+  "description": "A full day of talks on Kubernetes and observability.",
   "category": "tech",
-  "date": "2026-12-10T10:00:00.000Z",
-  "location": "Dhaka Tech Hub",
+  "date": "2027-06-10T04:00:00.000Z",
+  "location": "Agargaon, Dhaka",
   "total_seats": 50,
   "price": 1500.00
 }
@@ -141,7 +155,7 @@ Results are ordered by `created_at` descending.
 Optional query:
 
 ```text
-GET /api/v1/events?search=TypeScript
+GET /api/v1/events?search=cloud
 ```
 
 `search` performs a case-insensitive partial match on event title or description. An empty result is `200` with `data: []`.
@@ -160,14 +174,14 @@ GET /api/v1/events?search=TypeScript
 
 ```json
 {
-  "title": "TypeScript Masterclass",
+  "title": "Dhaka Cloud Conference 2027",
   "total_seats": 60
 }
 ```
 
 Updatable fields are `title`, `description`, `category`, `date`, `location`, `total_seats`, and `price`. At least one field is required.
 
-When `total_seats` changes, confirmed tickets are counted and `available_seats` is recalculated as `new_total_seats - confirmed_tickets`. A lower-than-sold total returns `400`.
+When `total_seats` changes, confirmed tickets are counted and `available_seats` is recalculated as `new_total_seats - confirmed_tickets`. A lower-than-sold total returns `400`. The update runs in a transaction that locks the event row, so a simultaneous booking cannot be overwritten.
 
 - `200` when updated.
 - `400` invalid/empty input or insufficient total seat capacity.
@@ -278,14 +292,17 @@ Startup creates three tables:
 - `events`: event details, positive total seats, seat availability, non-negative price, organizer foreign key, timestamps.
 - `bookings`: event and attendee foreign keys, positive ticket count, stored total price, confirmed/cancelled status, timestamps.
 
-Booking and cancellation state changes use transactions and PostgreSQL row locks. Deleting an event cascades to its cancelled and other remaining booking rows, while confirmed bookings block event deletion.
+Booking, cancellation, event updates, and event deletion use transactions and PostgreSQL row locks. Deleting an event cascades to its cancelled and other remaining booking rows, while confirmed bookings block event deletion.
 
 ## Repository structure
 
 ```text
+api/
+└── index.mjs              Vercel serverless entry point
 src/
 ├── app.ts                 Express app and route/error middleware
 ├── server.ts              Database initialization and HTTP startup
+├── vercel.ts              App export for the Vercel build
 ├── config/                Environment configuration
 ├── db/                    PostgreSQL pool and schema initialization
 ├── middleware/            JWT auth, Zod validation, and centralized errors
@@ -293,9 +310,10 @@ src/
 │   ├── auth/              Registration and login
 │   ├── event/             Event CRUD and search
 │   └── bookings/          Booking, history, and cancellation
+├── types/                 Shared types and user roles
 └── utils/                 Shared application error type
 test/
 ├── auth.test.ts           Registration, login, and middleware tests
-├── event.test.ts          Event endpoint and deletion transaction tests
+├── event.test.ts          Event endpoint and transaction tests
 └── bookings.test.ts       Booking endpoint and transaction tests
 ```

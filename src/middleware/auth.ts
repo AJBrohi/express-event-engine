@@ -7,7 +7,7 @@ import { AppError } from "../utils/AppError";
 
 const isRole = (value: unknown): value is Role =>
   value === "attendee" || value === "organizer";
-
+// Function that returns a middleware
 const auth = (...roles: Role[]) => {
   return async (req: Request, _res: Response, next: NextFunction) => {
     try {
@@ -42,7 +42,7 @@ const auth = (...roles: Role[]) => {
       if (!dbUser) {
         throw new AppError(401, "user not found");
       }
-
+      // Wrong role = 403
       if (roles.length > 0 && !roles.includes(dbUser.role)) {
         throw new AppError(403, "Forbidden");
       }
