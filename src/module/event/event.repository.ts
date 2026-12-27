@@ -58,55 +58,76 @@ const getEventByIDQueries = async (id: number) => {
 const updateEventQueries = async (payload: PartialEvent, id: number) => {
   const { title, description, category, date, location, total_seats, price } =
     payload;
+  const transaction = await pool.connect();
 
-  let availableSeats: number | null = null;
+  try {
+    await transaction.query("BEGIN");
 
-  if (total_seats !== undefined) {
-    const { sold } = (
-      await pool.query(
-        `SELECT COALESCE(SUM(tickets_booked), 0) AS sold FROM bookings WHERE event_id=$1 AND status='confirmed'`,
-        [id],
-      )
-    ).rows[0];
+    const locked = await transaction.query(
+      `SELECT id FROM events WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
 
-    const soldCount = Number(sold);
-
-    if (total_seats < soldCount) {
-      throw new AppError(
-        400,
-        "Total seats cannot be lower than confirmed tickets",
-      );
+    if (locked.rows.length === 0) {
+      throw new AppError(404, "Event not found");
     }
 
-    availableSeats = total_seats - soldCount;
-  }
+    let availableSeats: number | null = null;
 
-  return await pool.query(
-    `UPDATE events
-    SET
-    title = COALESCE($1, title),
-    description = COALESCE($2, description),
-    category = COALESCE($3, category),
-    date = COALESCE($4, date),
-    location = COALESCE($5, location),
-    total_seats = COALESCE($6, total_seats),
-    available_seats = COALESCE($7, available_seats),
-    price = COALESCE($8, price),
-    updated_at = NOW()
-    WHERE id = $9
-    RETURNING *`,
-    [
-      title,
-      description,
-      category,
-      date,
-      location,
-      total_seats,
-      availableSeats,
-      price,
-      id,
-    ],
-  );
+    if (total_seats !== undefined) {
+      const soldResult = await transaction.query(
+        `SELECT COALESCE(SUM(tickets_booked), 0) AS sold
+         FROM bookings
+         WHERE event_id = $1 AND status = 'confirmed'`,
+        [id],
+      );
+      const soldCount = Number(soldResult.rows[0].sold);
+
+      if (total_seats < soldCount) {
+        throw new AppError(
+          400,
+          "Total seats cannot be lower than confirmed tickets",
+        );
+      }
+
+      availableSeats = total_seats - soldCount;
+    }
+
+    const result = await transaction.query(
+      `UPDATE events
+       SET
+         title = COALESCE($1, title),
+         description = COALESCE($2, description),
+         category = COALESCE($3, category),
+         date = COALESCE($4, date),
+         location = COALESCE($5, location),
+         total_seats = COALESCE($6, total_seats),
+         available_seats = COALESCE($7, available_seats),
+         price = COALESCE($8, price),
+         updated_at = NOW()
+       WHERE id = $9
+       RETURNING *`,
+      [
+        title,
+        description,
+        category,
+        date,
+        location,
+        total_seats,
+        availableSeats,
+        price,
+        id,
+      ],
+    );
+
+    await transaction.query("COMMIT");
+    return result;
+  } catch (error) {
+    await transaction.query("ROLLBACK");
+    throw error;
+  } finally {
+    transaction.release();
+  }
 };
 
 const deleteEventQueries = async (id: number) => {

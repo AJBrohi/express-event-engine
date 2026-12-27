@@ -9,8 +9,8 @@ const router = Router();
 
 router.post(
   "/",
-  validate(bookingsValidator.bookingTicketValidation),
   auth(USER_ROLE.attendee, USER_ROLE.organizer),
+  validate(bookingsValidator.bookingTicketValidation),
   bookingsController.bookEvent,
 );
 
@@ -22,8 +22,8 @@ router.get(
 
 router.patch(
   "/:id/cancel",
-  validate(bookingsValidator.bookingIDValidation),
   auth(USER_ROLE.attendee, USER_ROLE.organizer),
+  validate(bookingsValidator.bookingIDValidation),
   bookingsController.cancelBooking,
 );
 

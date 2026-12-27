@@ -1,14 +1,14 @@
+import jwt from "jsonwebtoken";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import type { Server } from "node:http";
 import { after, before, test } from "node:test";
-import jwt from "jsonwebtoken";
 import app from "../src/app";
 import config from "../src/config";
 import { pool } from "../src/db";
 import { authRepository } from "../src/module/auth/auth.repository";
-import { eventRepository } from "../src/module/event/event.repository";
 import type { PartialEvent } from "../src/module/event/event.interface";
+import { eventRepository } from "../src/module/event/event.repository";
 import { AppError } from "../src/utils/AppError";
 
 const testSecret = "event-test-secret";
@@ -122,10 +122,7 @@ before(async () => {
   eventRepository.deleteEventQueries = async (id) => {
     deletedEventID = id;
     if (hasConfirmedBooking) {
-      throw new AppError(
-        400,
-        "Cannot delete an event with confirmed bookings",
-      );
+      throw new AppError(400, "Cannot delete an event with confirmed bookings");
     }
 
     return queryResult("DELETE", []);
@@ -206,48 +203,59 @@ test("event endpoints", async (t) => {
     assert.equal(createdWith?.payload.price, 0);
   });
 
-  await t.test("returns public event results, including an empty list", async () => {
-    listedSearch = undefined;
-    const response = await fetch(`${baseUrl}/api/v1/events`);
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {
-      success: true,
-      message: "Events retrieved successfully",
-      data: [createdEvent],
-    });
-    assert.equal(listedSearch, undefined);
+  await t.test(
+    "returns public event results, including an empty list",
+    async () => {
+      listedSearch = undefined;
+      const response = await fetch(`${baseUrl}/api/v1/events`);
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {
+        success: true,
+        message: "Events retrieved successfully",
+        data: [createdEvent],
+      });
+      assert.equal(listedSearch, undefined);
 
-    listedEvents = [];
-    const emptyResponse = await fetch(`${baseUrl}/api/v1/events`);
-    assert.equal(emptyResponse.status, 200);
-    assert.deepEqual(await emptyResponse.json(), {
-      success: true,
-      message: "Events retrieved successfully",
-      data: [],
-    });
-  });
+      listedEvents = [];
+      const emptyResponse = await fetch(`${baseUrl}/api/v1/events`);
+      assert.equal(emptyResponse.status, 200);
+      assert.deepEqual(await emptyResponse.json(), {
+        success: true,
+        message: "Events retrieved successfully",
+        data: [],
+      });
+    },
+  );
 
-  await t.test("passes the optional search query to event listing", async () => {
-    listedSearch = undefined;
-    listedEvents = [createdEvent];
-    const response = await fetch(
-      `${baseUrl}/api/v1/events?search=TypeScript`,
-    );
+  await t.test(
+    "passes the optional search query to event listing",
+    async () => {
+      listedSearch = undefined;
+      listedEvents = [createdEvent];
+      const response = await fetch(
+        `${baseUrl}/api/v1/events?search=TypeScript`,
+      );
 
-    assert.equal(response.status, 200);
-    assert.equal(listedSearch, "TypeScript");
-  });
+      assert.equal(response.status, 200);
+      assert.equal(listedSearch, "TypeScript");
+    },
+  );
 
-  await t.test("returns an individual event with nested organizer details", async () => {
-    const response = await fetch(`${baseUrl}/api/v1/events/${createdEvent.id}`);
+  await t.test(
+    "returns an individual event with nested organizer details",
+    async () => {
+      const response = await fetch(
+        `${baseUrl}/api/v1/events/${createdEvent.id}`,
+      );
 
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {
-      success: true,
-      message: "Event retrieved successfully",
-      data: eventWithOrganizer,
-    });
-  });
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {
+        success: true,
+        message: "Event retrieved successfully",
+        data: eventWithOrganizer,
+      });
+    },
+  );
 
   await t.test("rejects an invalid event ID", async () => {
     const response = await fetch(`${baseUrl}/api/v1/events/not-an-id`);
@@ -264,43 +272,52 @@ test("event endpoints", async (t) => {
     });
   });
 
-  await t.test("updates only the supplied fields for the event owner", async () => {
-    updatedWith = undefined;
-    const response = await fetch(`${baseUrl}/api/v1/events/${createdEvent.id}`, {
-      method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${createToken(2, "organizer")}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ title: "Updated event title" }),
-    });
+  await t.test(
+    "updates only the supplied fields for the event owner",
+    async () => {
+      updatedWith = undefined;
+      const response = await fetch(
+        `${baseUrl}/api/v1/events/${createdEvent.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${createToken(2, "organizer")}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ title: "Updated event title" }),
+        },
+      );
 
-    const updatedEvent = {
-      ...createdEvent,
-      title: "Updated event title",
-      updated_at: "2026-12-18T02:00:00.000Z",
-    };
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {
-      success: true,
-      message: "Event updated successfully",
-      data: updatedEvent,
-    });
-    assert.deepEqual(updatedWith, {
-      payload: { title: "Updated event title" },
-      id: createdEvent.id,
-    });
-  });
+      const updatedEvent = {
+        ...createdEvent,
+        title: "Updated event title",
+        updated_at: "2026-12-18T02:00:00.000Z",
+      };
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {
+        success: true,
+        message: "Event updated successfully",
+        data: updatedEvent,
+      });
+      assert.deepEqual(updatedWith, {
+        payload: { title: "Updated event title" },
+        id: createdEvent.id,
+      });
+    },
+  );
 
   await t.test("rejects empty and invalid update bodies", async () => {
-    const emptyBody = await fetch(`${baseUrl}/api/v1/events/${createdEvent.id}`, {
-      method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${createToken(2, "organizer")}`,
-        "Content-Type": "application/json",
+    const emptyBody = await fetch(
+      `${baseUrl}/api/v1/events/${createdEvent.id}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${createToken(2, "organizer")}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
       },
-      body: JSON.stringify({}),
-    });
+    );
     const invalidBody = await fetch(
       `${baseUrl}/api/v1/events/${createdEvent.id}`,
       {
@@ -317,42 +334,45 @@ test("event endpoints", async (t) => {
     assert.equal(invalidBody.status, 400);
   });
 
-  await t.test("rejects unauthenticated and non-owner update requests", async () => {
-    const missingToken = await fetch(
-      `${baseUrl}/api/v1/events/${createdEvent.id}`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: "Updated title" }),
-      },
-    );
-    const attendee = await fetch(
-      `${baseUrl}/api/v1/events/${createdEvent.id}`,
-      {
-        method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${createToken(1, "attendee")}`,
-          "Content-Type": "application/json",
+  await t.test(
+    "rejects unauthenticated and non-owner update requests",
+    async () => {
+      const missingToken = await fetch(
+        `${baseUrl}/api/v1/events/${createdEvent.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: "Updated title" }),
         },
-        body: JSON.stringify({ title: "Updated title" }),
-      },
-    );
-    const otherOrganizer = await fetch(
-      `${baseUrl}/api/v1/events/${createdEvent.id}`,
-      {
-        method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${createToken(3, "organizer")}`,
-          "Content-Type": "application/json",
+      );
+      const attendee = await fetch(
+        `${baseUrl}/api/v1/events/${createdEvent.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${createToken(1, "attendee")}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ title: "Updated title" }),
         },
-        body: JSON.stringify({ title: "Updated title" }),
-      },
-    );
+      );
+      const otherOrganizer = await fetch(
+        `${baseUrl}/api/v1/events/${createdEvent.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${createToken(3, "organizer")}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ title: "Updated title" }),
+        },
+      );
 
-    assert.equal(missingToken.status, 401);
-    assert.equal(attendee.status, 403);
-    assert.equal(otherOrganizer.status, 403);
-  });
+      assert.equal(missingToken.status, 401);
+      assert.equal(attendee.status, 403);
+      assert.equal(otherOrganizer.status, 403);
+    },
+  );
 
   await t.test("returns 404 when updating an unknown event", async () => {
     const response = await fetch(`${baseUrl}/api/v1/events/999`, {
@@ -371,90 +391,117 @@ test("event endpoints", async (t) => {
     });
   });
 
-  await t.test("recalculates availability and rejects totals below confirmed tickets", async () => {
-    const originalPoolQuery = pool.query;
-    const queries: { sql: string; values?: unknown[] }[] = [];
+  await t.test(
+    "recalculates availability and rejects totals below confirmed tickets",
+    async () => {
+      const originalPoolConnect = pool.connect;
+      const queries: { sql: string; values?: unknown[] }[] = [];
 
-    Object.defineProperty(pool, "query", {
-      configurable: true,
-      value: async (sql: string, values?: unknown[]) => {
-        queries.push({ sql, values });
-        if (sql.includes("SUM(tickets_booked)")) {
-          return queryResult("SELECT", [{ sold: "10" }]);
-        }
+      let releaseCount = 0;
 
-        return queryResult("UPDATE", [
-          { ...createdEvent, total_seats: 60, available_seats: 50 },
-        ]);
-      },
-    });
-
-    try {
-      const result = await originalUpdateEventQueries({ total_seats: 60 }, 8);
-      assert.equal(result.rows[0].available_seats, 50);
-      assert.equal(queries.length, 2);
-      assert.deepEqual(queries[1].values, [
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        60,
-        50,
-        undefined,
-        8,
-      ]);
-
-      queries.length = 0;
-      await assert.rejects(
-        () => originalUpdateEventQueries({ total_seats: 9 }, 8),
-        (error: unknown) =>
-          error instanceof AppError &&
-          error.statusCode === 400 &&
-          error.message ===
-            "Total seats cannot be lower than confirmed tickets",
-      );
-      assert.equal(queries.length, 1);
-
-      queries.length = 0;
-      await originalUpdateEventQueries({ title: "Updated title" }, 8);
-      assert.equal(queries.length, 1);
-      assert.equal(queries[0].values?.[6], null);
-    } finally {
-      Object.defineProperty(pool, "query", {
+      Object.defineProperty(pool, "connect", {
         configurable: true,
-        value: originalPoolQuery,
+        value: async () => ({
+          query: async (sql: string, values?: unknown[]) => {
+            queries.push({ sql, values });
+            if (sql.includes("FOR UPDATE")) {
+              return queryResult("SELECT", [{ id: 8 }]);
+            }
+            if (sql.includes("SUM(tickets_booked)")) {
+              return queryResult("SELECT", [{ sold: "10" }]);
+            }
+
+            return queryResult("UPDATE", [
+              { ...createdEvent, total_seats: 60, available_seats: 50 },
+            ]);
+          },
+          release: () => {
+            releaseCount++;
+          },
+        }),
       });
-    }
-  });
 
-  await t.test("deletes an owned event when it has no confirmed bookings", async () => {
-    hasConfirmedBooking = false;
-    deletedEventID = undefined;
-    const response = await fetch(`${baseUrl}/api/v1/events/${createdEvent.id}`, {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${createToken(2, "organizer")}`,
-      },
-    });
+      try {
+        const result = await originalUpdateEventQueries({ total_seats: 60 }, 8);
+        assert.equal(result.rows[0].available_seats, 50);
+        assert.equal(queries.length, 5);
+        assert.equal(queries[0].sql, "BEGIN");
+        assert.match(queries[1].sql, /FROM events.*FOR UPDATE/s);
+        assert.equal(queries[4].sql, "COMMIT");
+        assert.deepEqual(queries[3].values, [
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          60,
+          50,
+          undefined,
+          8,
+        ]);
 
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {
-      success: true,
-      message: "Event deleted successfully",
-      data: null,
-    });
-    assert.equal(deletedEventID, createdEvent.id);
-  });
+        queries.length = 0;
+        await assert.rejects(
+          () => originalUpdateEventQueries({ total_seats: 9 }, 8),
+          (error: unknown) =>
+            error instanceof AppError &&
+            error.statusCode === 400 &&
+            error.message ===
+              "Total seats cannot be lower than confirmed tickets",
+        );
+        assert.equal(queries.length, 4);
+        assert.equal(queries[3].sql, "ROLLBACK");
+
+        queries.length = 0;
+        await originalUpdateEventQueries({ title: "Updated title" }, 8);
+        assert.equal(queries.length, 4);
+        assert.equal(queries[2].values?.[6], null);
+        assert.equal(releaseCount, 3);
+      } finally {
+        Object.defineProperty(pool, "connect", {
+          configurable: true,
+          value: originalPoolConnect,
+        });
+      }
+    },
+  );
+
+  await t.test(
+    "deletes an owned event when it has no confirmed bookings",
+    async () => {
+      hasConfirmedBooking = false;
+      deletedEventID = undefined;
+      const response = await fetch(
+        `${baseUrl}/api/v1/events/${createdEvent.id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${createToken(2, "organizer")}`,
+          },
+        },
+      );
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {
+        success: true,
+        message: "Event deleted successfully",
+        data: null,
+      });
+      assert.equal(deletedEventID, createdEvent.id);
+    },
+  );
 
   await t.test("refuses deletion when a confirmed booking exists", async () => {
     hasConfirmedBooking = true;
-    const response = await fetch(`${baseUrl}/api/v1/events/${createdEvent.id}`, {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${createToken(2, "organizer")}`,
+    const response = await fetch(
+      `${baseUrl}/api/v1/events/${createdEvent.id}`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${createToken(2, "organizer")}`,
+        },
       },
-    });
+    );
 
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), {
@@ -463,140 +510,150 @@ test("event endpoints", async (t) => {
     });
   });
 
-  await t.test("rejects unauthorized and non-owner deletion requests", async () => {
-    const missingToken = await fetch(
-      `${baseUrl}/api/v1/events/${createdEvent.id}`,
-      { method: "DELETE" },
-    );
-    const attendee = await fetch(
-      `${baseUrl}/api/v1/events/${createdEvent.id}`,
-      {
+  await t.test(
+    "rejects unauthorized and non-owner deletion requests",
+    async () => {
+      const missingToken = await fetch(
+        `${baseUrl}/api/v1/events/${createdEvent.id}`,
+        { method: "DELETE" },
+      );
+      const attendee = await fetch(
+        `${baseUrl}/api/v1/events/${createdEvent.id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${createToken(1, "attendee")}`,
+          },
+        },
+      );
+      const otherOrganizer = await fetch(
+        `${baseUrl}/api/v1/events/${createdEvent.id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${createToken(3, "organizer")}`,
+          },
+        },
+      );
+
+      assert.equal(missingToken.status, 401);
+      assert.equal(attendee.status, 403);
+      assert.equal(otherOrganizer.status, 403);
+    },
+  );
+
+  await t.test(
+    "returns 400 for an invalid ID and 404 for a missing event",
+    async () => {
+      const invalidID = await fetch(`${baseUrl}/api/v1/events/not-an-id`, {
         method: "DELETE",
         headers: {
-          Authorization: `Bearer ${createToken(1, "attendee")}`,
+          Authorization: `Bearer ${createToken(2, "organizer")}`,
         },
-      },
-    );
-    const otherOrganizer = await fetch(
-      `${baseUrl}/api/v1/events/${createdEvent.id}`,
-      {
+      });
+      const missingEvent = await fetch(`${baseUrl}/api/v1/events/999`, {
         method: "DELETE",
         headers: {
-          Authorization: `Bearer ${createToken(3, "organizer")}`,
+          Authorization: `Bearer ${createToken(2, "organizer")}`,
         },
-      },
-    );
+      });
 
-    assert.equal(missingToken.status, 401);
-    assert.equal(attendee.status, 403);
-    assert.equal(otherOrganizer.status, 403);
-  });
+      assert.equal(invalidID.status, 400);
+      assert.equal(missingEvent.status, 404);
+    },
+  );
 
-  await t.test("returns 400 for an invalid ID and 404 for a missing event", async () => {
-    const invalidID = await fetch(`${baseUrl}/api/v1/events/not-an-id`, {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${createToken(2, "organizer")}`,
-      },
-    });
-    const missingEvent = await fetch(`${baseUrl}/api/v1/events/999`, {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${createToken(2, "organizer")}`,
-      },
-    });
+  await t.test(
+    "repository handles deletion transaction and concurrent disappearance",
+    async () => {
+      const originalPoolConnect = pool.connect;
+      const queries: { sql: string; values?: unknown[] }[] = [];
+      let confirmedBookingRows: object[] = [];
+      let lockedEventRows: object[] = [{ organizer_id: 2 }];
+      let releaseCount = 0;
 
-    assert.equal(invalidID.status, 400);
-    assert.equal(missingEvent.status, 404);
-  });
-
-  await t.test("repository handles deletion transaction and concurrent disappearance", async () => {
-    const originalPoolConnect = pool.connect;
-    const queries: { sql: string; values?: unknown[] }[] = [];
-    let confirmedBookingRows: object[] = [];
-    let lockedEventRows: object[] = [{ organizer_id: 2 }];
-    let releaseCount = 0;
-
-    Object.defineProperty(pool, "connect", {
-      configurable: true,
-      value: async () => ({
-        query: async (sql: string, values?: unknown[]) => {
-          queries.push({ sql, values });
-          if (sql.includes("FROM events")) {
-            return queryResult("SELECT", lockedEventRows);
-          }
-          if (sql.includes("FROM bookings")) {
-            return queryResult("SELECT", confirmedBookingRows);
-          }
-
-          return queryResult(sql.includes("DELETE") ? "DELETE" : sql, []);
-        },
-        release: () => {
-          releaseCount++;
-        },
-      }),
-    });
-
-    try {
-      await originalDeleteEventQueries(8);
-      const successfulDeleteQueries = [...queries];
-
-      queries.length = 0;
-      confirmedBookingRows = [{ id: 21 }];
-      await assert.rejects(
-        () => originalDeleteEventQueries(8),
-        (error: unknown) =>
-          error instanceof AppError &&
-          error.statusCode === 400 &&
-          error.message ===
-            "Cannot delete an event with confirmed bookings",
-      );
-      const rejectedDeleteQueries = [...queries];
-
-      queries.length = 0;
-      confirmedBookingRows = [];
-      lockedEventRows = [];
-      await assert.rejects(
-        () => originalDeleteEventQueries(8),
-        (error: unknown) =>
-          error instanceof AppError &&
-          error.statusCode === 404 &&
-          error.message === "Event not found",
-      );
-      const missingEventQueries = [...queries];
-
-      assert.equal(successfulDeleteQueries[0].sql.trim(), "BEGIN");
-      assert.match(successfulDeleteQueries[1].sql, /FROM events.*FOR UPDATE/s);
-      assert.deepEqual(successfulDeleteQueries[1].values, [8]);
-      assert.match(successfulDeleteQueries[2].sql, /status\s*=\s*'confirmed'/);
-      assert.deepEqual(successfulDeleteQueries[2].values, [8]);
-      assert.match(successfulDeleteQueries[3].sql, /DELETE FROM events/);
-      assert.deepEqual(successfulDeleteQueries[3].values, [8]);
-      assert.equal(successfulDeleteQueries[4].sql.trim(), "COMMIT");
-
-      assert.deepEqual(
-        rejectedDeleteQueries.map(({ sql }) => sql.trim()),
-        [
-          "BEGIN",
-          successfulDeleteQueries[1].sql.trim(),
-          successfulDeleteQueries[2].sql.trim(),
-          "ROLLBACK",
-        ],
-      );
-      assert.deepEqual(
-        missingEventQueries.map(({ sql }) => sql.trim()),
-        [
-          "BEGIN",
-          successfulDeleteQueries[1].sql.trim(),
-          "ROLLBACK",
-        ],
-      );
-      assert.equal(releaseCount, 3);
-    } finally {
       Object.defineProperty(pool, "connect", {
         configurable: true,
-        value: originalPoolConnect,
+        value: async () => ({
+          query: async (sql: string, values?: unknown[]) => {
+            queries.push({ sql, values });
+            if (sql.includes("FROM events")) {
+              return queryResult("SELECT", lockedEventRows);
+            }
+            if (sql.includes("FROM bookings")) {
+              return queryResult("SELECT", confirmedBookingRows);
+            }
+
+            return queryResult(sql.includes("DELETE") ? "DELETE" : sql, []);
+          },
+          release: () => {
+            releaseCount++;
+          },
+        }),
       });
-    }
-  });
+
+      try {
+        await originalDeleteEventQueries(8);
+        const successfulDeleteQueries = [...queries];
+
+        queries.length = 0;
+        confirmedBookingRows = [{ id: 21 }];
+        await assert.rejects(
+          () => originalDeleteEventQueries(8),
+          (error: unknown) =>
+            error instanceof AppError &&
+            error.statusCode === 400 &&
+            error.message === "Cannot delete an event with confirmed bookings",
+        );
+        const rejectedDeleteQueries = [...queries];
+
+        queries.length = 0;
+        confirmedBookingRows = [];
+        lockedEventRows = [];
+        await assert.rejects(
+          () => originalDeleteEventQueries(8),
+          (error: unknown) =>
+            error instanceof AppError &&
+            error.statusCode === 404 &&
+            error.message === "Event not found",
+        );
+        const missingEventQueries = [...queries];
+
+        assert.equal(successfulDeleteQueries[0].sql.trim(), "BEGIN");
+        assert.match(
+          successfulDeleteQueries[1].sql,
+          /FROM events.*FOR UPDATE/s,
+        );
+        assert.deepEqual(successfulDeleteQueries[1].values, [8]);
+        assert.match(
+          successfulDeleteQueries[2].sql,
+          /status\s*=\s*'confirmed'/,
+        );
+        assert.deepEqual(successfulDeleteQueries[2].values, [8]);
+        assert.match(successfulDeleteQueries[3].sql, /DELETE FROM events/);
+        assert.deepEqual(successfulDeleteQueries[3].values, [8]);
+        assert.equal(successfulDeleteQueries[4].sql.trim(), "COMMIT");
+
+        assert.deepEqual(
+          rejectedDeleteQueries.map(({ sql }) => sql.trim()),
+          [
+            "BEGIN",
+            successfulDeleteQueries[1].sql.trim(),
+            successfulDeleteQueries[2].sql.trim(),
+            "ROLLBACK",
+          ],
+        );
+        assert.deepEqual(
+          missingEventQueries.map(({ sql }) => sql.trim()),
+          ["BEGIN", successfulDeleteQueries[1].sql.trim(), "ROLLBACK"],
+        );
+        assert.equal(releaseCount, 3);
+      } finally {
+        Object.defineProperty(pool, "connect", {
+          configurable: true,
+          value: originalPoolConnect,
+        });
+      }
+    },
+  );
 });

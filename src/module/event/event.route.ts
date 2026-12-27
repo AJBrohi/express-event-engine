@@ -9,8 +9,8 @@ const router = Router();
 
 router.post(
   "/",
-  validate(eventValidator.eventCreateValidation),
   auth(USER_ROLE.organizer),
+  validate(eventValidator.eventCreateValidation),
   eventController.createEvent,
 );
 
@@ -28,16 +28,16 @@ router.get(
 
 router.patch(
   "/:id",
+  auth(),
   validate(eventValidator.eventIDValidation),
   validate(eventValidator.eventEditValidation),
-  auth(USER_ROLE.organizer),
   eventController.updateEventByID,
 );
 
 router.delete(
   "/:id",
+  auth(),
   validate(eventValidator.eventIDValidation),
-  auth(USER_ROLE.organizer),
   eventController.deleteEventByID,
 );
 
